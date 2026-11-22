@@ -1,14 +1,17 @@
 const origin = 'https://odisse.santepubliquefrance.fr';
 const diseases = {
   flu: {
+    name: 'Grippe', color: '#146454',
     dataset: 'grippe-passages-urgences-et-actes-sos-medecin_reg',
     field: 'taux_passages_grippe_sau', age: 'Tous âges', label: 'Grippe ou syndrome grippal · tous âges'
   },
   bronchiolitis: {
+    name: 'Bronchiolite', color: '#854411',
     dataset: 'bronchiolite-passages-aux-urgences-et-actes-sos-medecins-region',
     field: 'taux_passages_bronchio_sau', age: '0 an', label: 'Bronchiolite · enfants de moins d’un an'
   },
   covid: {
+    name: 'COVID-19', color: '#334e9b',
     dataset: 'covid-19-passages-aux-urgences-et-actes-sos-medecins-region',
     field: 'taux_passages_covid_sau', age: 'Tous âges', label: 'Suspicion de COVID-19 · tous âges'
   }
@@ -17,6 +20,7 @@ const overseas = {'01': 'Guadeloupe', '02': 'Martinique', '03': 'Guyane', '04': 
 const percent = new Intl.NumberFormat('fr-FR', {style: 'percent', maximumFractionDigits: 2});
 const signed = new Intl.NumberFormat('fr-FR', {signDisplay: 'exceptZero', maximumFractionDigits: 2});
 const dateFormat = new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium', timeZone: 'UTC'});
+const shortDate = new Intl.DateTimeFormat('fr-FR', {day: 'numeric', month: 'short', timeZone: 'UTC'});
 const weekMs = 7 * 86400000;
 
 async function getJson(url, signals = []) {
@@ -35,13 +39,15 @@ export async function surveillance(disease, signal) {
     limit: 100
   });
   const {results} = await getJson(url, signal ? [signal] : []);
-  const monday = results[0]?.date_complet;
-  const start = Date.parse(monday);
-  if (!Number.isFinite(start)) return {values: new Map(), previous: new Map()};
-  const previous = new Date(start - weekMs).toISOString().slice(0, 10);
-  const weekly = date => new Map(results.filter(row => row.date_complet === date && Number.isFinite(row[field]))
-    .map(row => [row.region, row[field] / 100000]));
-  return {values: weekly(monday), previous: weekly(previous), start};
+  const start = Date.parse(results[0]?.date_complet);
+  const weeks = Number.isFinite(start) ? Array.from({length: 4}, (_, index) => {
+    const time = start - (3 - index) * weekMs;
+    const date = new Date(time).toISOString().slice(0, 10);
+    const values = new Map(results.filter(row => row.date_complet === date && Number.isFinite(row[field]))
+      .map(row => [row.region, row[field] / 100000]));
+    return {time, values};
+  }) : [];
+  return {start, weeks, values: weeks[3]?.values ?? new Map(), previous: weeks[2]?.values ?? new Map()};
 }
 
 const polygons = ({geometry}) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
@@ -84,6 +90,43 @@ function color(value, ceiling) {
   return `rgb(${[229, 247, 243].map((channel, i) => Math.round(channel + ([20, 91, 82][i] - channel) * ratio)).join(',')})`;
 }
 
+function drawTrend(card, weeks, region, color) {
+  const points = weeks.map(week => ({time: week.time, value: week.values.get(region)}));
+  const max = Math.max(.001, ...points.map(point => point.value ?? 0));
+  const ceiling = Math.ceil(max * 1000) / 1000;
+  const chart = shape('svg', {viewBox: '0 0 300 120', 'aria-hidden': 'true'});
+  for (const fraction of [0, .5, 1]) {
+    const y = 106 - 90 * fraction;
+    chart.append(shape('line', {x1: 48, x2: 276, y1: y, y2: y, stroke: '#c9d9d0'}));
+    const tick = shape('text', {x: 44, y: y + 4, 'text-anchor': 'end'});
+    tick.textContent = percent.format(ceiling * fraction);
+    chart.append(tick);
+  }
+  let path = '';
+  let previousKnown = false;
+  const dots = [];
+  const labels = document.createElement('ol');
+  labels.className = 'trend-weeks';
+  points.forEach(({time, value}, index) => {
+    const item = document.createElement('li');
+    const date = document.createElement('span');
+    date.textContent = shortDate.format(time);
+    const amount = document.createElement('strong');
+    amount.textContent = value === undefined ? 'Non communiqué' : percent.format(value);
+    item.append(date, amount);
+    labels.append(item);
+    if (value !== undefined) {
+      const x = 48 + index * 76;
+      const y = 106 - 90 * value / ceiling;
+      path += `${previousKnown ? 'L' : 'M'}${x},${y}`;
+      dots.push(shape('circle', {cx: x, cy: y, r: 4, fill: color}));
+    }
+    previousKnown = value !== undefined;
+  });
+  chart.append(shape('path', {d: path, fill: 'none', stroke: color, 'stroke-width': 3}), ...dots);
+  card.append(chart, labels);
+}
+
 export function initHealthMap(initialCenter) {
   const byId = id => document.getElementById(id);
   const disease = byId('health-disease');
@@ -95,12 +138,14 @@ export function initHealthMap(initialCenter) {
   const paths = new Map();
   let features = [];
   let center = initialCenter;
-  let data;
-  let error = '';
-  let pending;
+  const readings = new Map();
+  const failed = new Set();
+  let boundariesFailed = false;
 
   function render() {
     const code = region.value;
+    const data = readings.get(disease.value);
+    const error = boundariesFailed || failed.has(disease.value) ? 'Données de surveillance temporairement indisponibles.' : '';
     const value = data?.values.get(code);
     const previous = data?.previous.get(code);
     const ceiling = Math.max(.001, ...(data?.values.values() || []));
@@ -130,6 +175,7 @@ export function initHealthMap(initialCenter) {
       node.textContent = line;
       detail.append(node);
     });
+    renderTrends();
   }
 
   function locate(position) {
@@ -177,31 +223,47 @@ export function initHealthMap(initialCenter) {
     region.disabled = false;
     locate(center);
   });
-  boundaries.catch(() => {});
+  boundaries.catch(() => { boundariesFailed = true; render(); });
 
-  async function update() {
-    pending?.abort();
-    const request = new AbortController();
-    pending = request;
-    data = undefined;
-    error = '';
-    const key = disease.value;
-    byId('health-source').href = `${origin}/explore/assets/${diseases[key].dataset}/`;
-    render();
-    try {
-      const [, current] = await Promise.all([boundaries, surveillance(key, request.signal)]);
-      if (request.signal.aborted) return;
-      data = current;
-    } catch {
-      if (request.signal.aborted) return;
-      error = 'Données de surveillance temporairement indisponibles.';
+  function renderTrends() {
+    const code = region.value;
+    const cards = byId('health-charts');
+    byId('health-trends-region').textContent = code
+      ? region.selectedOptions[0].textContent + ' · Part des passages aux urgences · Semaines à partir des dates indiquées'
+      : 'Choisissez une région pour voir les tendances.';
+    cards.replaceChildren();
+    for (const [key, indicator] of Object.entries(diseases)) {
+      const card = document.createElement('article');
+      card.className = 'trend-card';
+      const title = document.createElement('h4');
+      title.textContent = indicator.name;
+      const scope = document.createElement('p');
+      scope.textContent = indicator.age === '0 an' ? 'Moins d’un an' : 'Tous âges';
+      card.append(title, scope);
+      cards.append(card);
+      const weeks = readings.get(key)?.weeks;
+      if (code && weeks?.length) {
+        drawTrend(card, weeks, code, indicator.color);
+      } else if (code) {
+        const message = document.createElement('p');
+        message.textContent = failed.has(key) ? 'Données temporairement indisponibles.'
+          : readings.has(key) ? 'Non communiqué' : 'Chargement…';
+        card.append(message);
+      }
     }
+  }
+
+  function changeIndicator() {
+    byId('health-source').href = `${origin}/explore/assets/${diseases[disease.value].dataset}/`;
     render();
   }
 
   region.addEventListener('change', render);
-  disease.addEventListener('change', update);
-  update();
+  disease.addEventListener('change', changeIndicator);
+  changeIndicator();
+  for (const key of Object.keys(diseases)) {
+    surveillance(key).then(data => readings.set(key, data)).catch(() => failed.add(key)).finally(render);
+  }
   return async (position, signal) => {
     await boundaries;
     if (!signal.aborted) return locate(position);
