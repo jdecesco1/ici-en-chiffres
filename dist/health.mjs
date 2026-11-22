@@ -50,7 +50,7 @@ export async function surveillance(disease, signal) {
   return {start, weeks, values: weeks[3]?.values ?? new Map(), previous: weeks[2]?.values ?? new Map()};
 }
 
-const polygons = ({geometry}) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+export const polygons = ({geometry}) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
 
 function insideRing([x, y], ring) {
   let inside = false;
@@ -62,7 +62,7 @@ function insideRing([x, y], ring) {
   return inside;
 }
 
-function fit(features, [left, top, width, height], latitude) {
+export function fit(features, [left, top, width, height], latitude) {
   const factor = Math.cos(latitude * Math.PI / 180);
   const points = features.flatMap(feature => polygons(feature).flat(2));
   const xs = points.map(([x]) => x * factor);
@@ -78,13 +78,13 @@ function fit(features, [left, top, width, height], latitude) {
   ].map(n => n.toFixed(2)).join(',');
 }
 
-function shape(tag, attrs) {
+export function shape(tag, attrs) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
   return node;
 }
 
-function color(value, ceiling) {
+export function color(value, ceiling) {
   if (value === undefined) return '#c6ccca';
   const ratio = Math.min(1, value / ceiling);
   return `rgb(${[229, 247, 243].map((channel, i) => Math.round(channel + ([20, 91, 82][i] - channel) * ratio)).join(',')})`;

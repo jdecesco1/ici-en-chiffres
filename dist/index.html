@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
-<meta name="description" content="Suivez les épidémies respiratoires par région et les prévisions de pollens par commune.">
-<title>À deux pas · Épidémies et pollens</title>
+<meta name="description" content="Explorez les données locales sur les épidémies respiratoires, les pollens et les violences physiques enregistrées.">
+<title>À deux pas · Indicateurs locaux</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -15,12 +15,13 @@
 <header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><a href="#sources">Sources officielles</a></div></header>
 <main class="wrap">
   <section class="intro">
-    <h1>Santé près de chez vous</h1>
+    <h1>Indicateurs près de chez vous</h1>
     <div class="indicator-picker" role="group" aria-label="Choisir un indicateur">
       <button type="button" data-indicator="flu" aria-pressed="true">Grippe</button>
       <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
       <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
       <button type="button" data-indicator="pollens" aria-pressed="false">Pollens</button>
+      <button type="button" data-indicator="violences" aria-pressed="false">Violences physiques</button>
     </div>
     <div class="location-actions">
       <button type="button" id="gps">Utiliser ma position</button>
@@ -30,7 +31,7 @@
         <button type="submit">Rechercher</button>
       </form>
     </div>
-    <small id="pollen-privacy" hidden>Pour les pollens, l’API Découpage administratif utilise votre position GPS pour identifier votre commune.</small>
+    <small id="commune-privacy" hidden>Pour cet indicateur, l’API Découpage administratif utilise votre position GPS pour identifier votre commune.</small>
     <p id="location-status" role="status"></p>
     <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
   </section>
@@ -66,6 +67,31 @@
       <h3 id="health-trends-title">Évolution sur quatre semaines</h3>
       <p id="health-trends-region"></p>
       <div id="health-charts" class="health-charts"></div>
+    </section>
+  </section>
+  <section id="violences" aria-labelledby="violences-title" hidden>
+    <h2 id="violences-title">Violences physiques hors cadre familial</h2>
+    <p>Victimes enregistrées par la police et la gendarmerie, selon le lieu des faits.</p>
+    <div class="health-controls">
+      <label>Département <select id="violences-department" disabled><option>Chargement…</option></select></label>
+    </div>
+    <div class="health-layout">
+      <div class="health-visual">
+        <svg id="violences-map" viewBox="0 0 440 400" aria-hidden="true"></svg>
+        <div id="violences-legend" class="health-legend" hidden>
+          <span>0</span><span class="health-scale"></span><span id="violences-max"></span>
+          <span class="health-no-data">Non communiqué</span>
+        </div>
+      </div>
+      <div class="health-panel">
+        <div id="violences-detail" role="status">Chargement des données…</div>
+        <div id="violences-commune" class="violences-commune" aria-live="polite"></div>
+        <a href="https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales">Source · SSMSI, ministère de l’Intérieur</a>
+      </div>
+    </div>
+    <section class="health-trends" aria-labelledby="violences-history-title">
+      <h3 id="violences-history-title">Évolution annuelle du département</h3>
+      <div id="violences-history"></div>
     </section>
   </section>
   <footer id="sources"><h2>Sources officielles</h2>

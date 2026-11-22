@@ -16,3 +16,8 @@ From this directory, run `python3 -m http.server 8765 --bind 127.0.0.1 --directo
 - [Atmo France · Indice pollen](https://www.data.gouv.fr/datasets/indice-pollen) supplies forecasts for today and the next two days in metropolitan France. GPS coordinates are sent to the [API Découpage administratif](https://www.data.gouv.fr/dataservices/api-decoupage-administratif-api-geo) to identify the commune. Only the commune code is sent to Atmo France.
 
 The application shell is cached. Current surveillance data and address search require connectivity.
+
+
+## Violences physiques hors cadre familial
+
+The initial release embeds the [SSMSI July 2026 open data edition](https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales). It contains annual victim counts and official rates per 1,000 inhabitants for 2021–2025. Department and commune data come from the respective official tables. Commune rows marked as unpublished are omitted. The map uses 2026 department outlines generalized to 1 km. A future SSMSI edition requires refreshing the bundled snapshot.

@@ -1,5 +1,6 @@
 import {initHealthMap} from './health.mjs';
 import {initPollen} from './pollen.mjs';
+import {initViolences} from './violences.mjs';
 
 const byId = id => document.getElementById(id);
 const gps = byId('gps');
@@ -7,6 +8,7 @@ const locationStatus = byId('location-status');
 const suggestions = byId('suggestions');
 const health = initHealthMap({lat: 48.85, lon: 2.35});
 const showPollen = initPollen();
+const showViolences = initViolences();
 const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
 let place = {commune: {code: '75056', name: 'Paris'}};
 let pollenPlace;
@@ -24,13 +26,16 @@ function refreshPollen() {
 
 function selectIndicator(key) {
   const pollen = key === 'pollens';
+  const violence = key === 'violences';
   for (const button of indicatorButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
   }
   byId('pollens').hidden = !pollen;
-  byId('pollen-privacy').hidden = !pollen;
-  byId('epidemies').hidden = pollen;
+  byId('violences').hidden = !violence;
+  byId('commune-privacy').hidden = !pollen && !violence;
+  byId('epidemies').hidden = pollen || violence;
   if (pollen) refreshPollen();
+  else if (violence) showViolences(place, lookupCommune);
   else health.selectIndicator(key);
 }
 
@@ -53,6 +58,7 @@ selectIndicator(readIndicator()?.dataset.indicator || 'flu');
 function setPlace(nextPlace) {
   place = nextPlace;
   if (!byId('pollens').hidden) refreshPollen();
+  if (!byId('violences').hidden) showViolences(place, lookupCommune);
 }
 
 function startLocation() {
@@ -74,16 +80,22 @@ async function selectRegion(position, signal, label) {
   }
 }
 
+async function lookupCommune(position, signal) {
+  const url = new URL('https://geo.api.gouv.fr/communes');
+  url.search = new URLSearchParams({lat: position.lat, lon: position.lon, fields: 'code,nom'});
+  const signals = signal ? [signal] : [];
+  const response = await fetch(url, {signal: AbortSignal.any([...signals, AbortSignal.timeout(12000)])});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const [commune] = await response.json();
+  return commune ? {code: commune.code, name: commune.nom} : undefined;
+}
+
 async function pollenAtPosition(position, signal) {
   showPollen({});
   byId('pollen-status').textContent = 'Recherche de la commune…';
-  const url = new URL('https://geo.api.gouv.fr/communes');
-  url.search = new URLSearchParams({lat: position.lat, lon: position.lon, fields: 'code,nom'});
   try {
-    const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])});
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const [commune] = await response.json();
-    if (!signal.aborted) await showPollen({code: commune?.code, name: commune?.nom});
+    const commune = await lookupCommune(position, signal);
+    if (!signal.aborted) await showPollen(commune || {});
   } catch {
     if (!signal.aborted) await showPollen({});
   }
