@@ -21,3 +21,9 @@ The combined view shows up to six places per source. Category filters show the f
 ## Location and connectivity
 
 The browser asks for GPS permission only after the location button is pressed. The app keeps the selected position in memory and sends the coordinates needed for each query directly to the relevant upstream service. The service worker caches the application shell. Fresh search results and basemap tiles require connectivity.
+
+## Santé · Épidémies
+
+The map fetches the latest reporting week and the preceding week from the Odissé regional API when opened or when an indicator is selected. Percentages use emergency visits with a coded diagnosis as the denominator. Flu and COVID-19 cover all ages. Bronchiolitis covers infants under one year. Missing weekly observations appear as « Non communiqué ». The official bulletin link provides epidemic phases.
+
+Regional outlines use [Contours administratifs 2026, 1 km generalization](https://www.data.gouv.fr/datasets/contours-administratifs). Overseas regions appear in separate insets.

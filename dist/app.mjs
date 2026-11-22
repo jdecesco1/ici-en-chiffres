@@ -1,3 +1,4 @@
+import {initHealthMap} from './health.mjs';
 import {geocode, labels, nearby} from './data.mjs';
 
 const byId = id => document.getElementById(id);
@@ -26,6 +27,7 @@ let loading = true;
 let dataRequest;
 let locationRequest;
 let tileKey = '';
+const locateHealthRegion = initHealthMap(center);
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -177,6 +179,7 @@ function fromFeature(feature) {
 
 function choose(place) {
   center = place;
+  locateHealthRegion(center);
   zoom = zoomForRadius();
   locationStatus.textContent = '';
   suggestions.hidden = true;

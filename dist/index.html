@@ -12,7 +12,7 @@
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><a href="#sources">Sources officielles</a></div></header>
+<header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><nav aria-label="Navigation principale"><a href="#epidemies">Épidémies</a><a href="#sources">Sources officielles</a></nav></div></header>
 <main class="wrap">
   <section class="intro">
     <h1>Explorez les données publiques autour de vous.</h1>
@@ -28,6 +28,37 @@
     <small>Si vous activez le GPS, votre position est envoyée aux API publiques pour effectuer la recherche.</small>
     <p id="location-status" role="status"></p>
     <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
+  </section>
+  <section id="epidemies" aria-labelledby="epidemies-title">
+    <h2 id="epidemies-title">Santé · Épidémies</h2>
+    <p>Suivez chaque semaine les passages aux urgences par région.</p>
+    <div class="health-controls">
+      <label>Indicateur
+        <select id="health-disease">
+          <option value="flu">Grippe</option>
+          <option value="bronchiolitis">Bronchiolite</option>
+          <option value="covid">COVID-19</option>
+        </select>
+      </label>
+      <label>Région <select id="health-region" disabled><option>Chargement…</option></select></label>
+    </div>
+    <div class="health-layout">
+      <div class="health-visual">
+        <svg id="health-map" viewBox="0 0 440 400" aria-hidden="true"></svg>
+        <div id="health-legend" class="health-legend" hidden>
+          <span>0 %</span><span class="health-scale"></span><span id="health-scale-max"></span>
+          <span class="health-no-data">Non communiqué</span>
+        </div>
+      </div>
+      <div class="health-panel">
+        <p id="health-period"></p>
+        <div id="health-detail" role="status">Chargement des données Odissé…</div>
+        <div class="health-links">
+          <a id="health-source" href="https://odisse.santepubliquefrance.fr/bulletin-ira/milieu-hospitalier/">Données Odissé</a>
+          <a href="https://www.santepubliquefrance.fr/grippe/donnees">Bulletins officiels et phases épidémiques</a>
+        </div>
+      </div>
+    </div>
   </section>
   <section aria-labelledby="place">
     <div class="section-header">
@@ -52,6 +83,7 @@
   </section>
   <footer id="sources"><h2>Sources officielles</h2>
     <ul>
+      <li><a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours des régions · data.gouv.fr</a></li>
       <li><a href="https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage">IGN · Géocodage</a></li>
       <li><a href="https://www.data.gouv.fr/dataservices/api-annuaire-de-ladministration-et-des-services-publics">DILA · Annuaire de l’administration</a></li>
       <li><a href="https://www.data.gouv.fr/dataservices/annuaire-de-leducation-nationale">Ministère de l’Éducation nationale · Annuaire</a></li>
