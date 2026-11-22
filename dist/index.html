@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
-<meta name="description" content="Explorez les données publiques françaises autour de vous.">
-<title>À deux pas · Données publiques de proximité</title>
+<meta name="description" content="Suivez les passages aux urgences pour grippe, bronchiolite et COVID-19 par région.">
+<title>À deux pas · Épidémies en France</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><nav aria-label="Navigation principale"><a href="#epidemies">Épidémies</a><a href="#sources">Sources officielles</a></nav></div></header>
+<header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><a href="#sources">Sources officielles</a></div></header>
 <main class="wrap">
   <section class="intro">
-    <h1>Explorez les données publiques autour de vous.</h1>
-    <p>Retrouvez les services publics, les établissements scolaires et les prix des carburants près d’une adresse ou de votre position.</p>
+    <h1>Épidémies en France</h1>
+    <p>Suivez chaque semaine les passages aux urgences pour grippe, bronchiolite et COVID-19 dans votre région.</p>
     <div class="location-actions">
       <button type="button" id="gps">Utiliser ma position</button>
       <form id="search">
@@ -25,13 +25,12 @@
         <button type="submit">Rechercher</button>
       </form>
     </div>
-    <small>Si vous activez le GPS, votre position est envoyée aux API publiques pour effectuer la recherche.</small>
+    <small>Votre position GPS sert à sélectionner votre région dans votre navigateur.</small>
     <p id="location-status" role="status"></p>
     <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
   </section>
   <section id="epidemies" aria-labelledby="epidemies-title">
-    <h2 id="epidemies-title">Santé · Épidémies</h2>
-    <p>Suivez chaque semaine les passages aux urgences par région.</p>
+    <h2 id="epidemies-title">Carte régionale</h2>
     <div class="health-controls">
       <label>Indicateur
         <select id="health-disease">
@@ -60,36 +59,12 @@
       </div>
     </div>
   </section>
-  <section aria-labelledby="place">
-    <div class="section-header">
-      <div><h2 id="place">Paris</h2><p id="place-detail">Aperçu autour de Paris</p></div>
-      <label for="radius">Rayon
-        <select id="radius"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="25">25 km</option></select>
-      </label>
-    </div>
-    <div id="map" aria-label="Carte autour du lieu sélectionné">
-      <div id="tiles" aria-hidden="true"></div><div id="markers"></div>
-      <div class="zoom"><button id="zoom-in" aria-label="Agrandir la carte">+</button><button id="zoom-out" aria-label="Réduire la carte">−</button></div>
-      <a class="attribution" href="https://cartes.gouv.fr/">Fond de carte © IGN</a>
-    </div>
-    <div id="filters" aria-label="Filtrer par catégorie">
-      <button type="button" data-filter="all" aria-pressed="true">Tout</button>
-      <button type="button" data-filter="service" aria-pressed="false">Services publics</button>
-      <button type="button" data-filter="school" aria-pressed="false">Éducation</button>
-      <button type="button" data-filter="fuel" aria-pressed="false">Carburants</button>
-    </div>
-    <p id="results-status" role="status"></p>
-    <div id="results"></div>
-  </section>
   <footer id="sources"><h2>Sources officielles</h2>
     <ul>
+      <li><a href="https://odisse.santepubliquefrance.fr/bulletin-ira/milieu-hospitalier/">Santé publique France · Odissé</a></li>
       <li><a href="https://www.data.gouv.fr/datasets/contours-administratifs">Contours des régions · data.gouv.fr</a></li>
       <li><a href="https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage">IGN · Géocodage</a></li>
-      <li><a href="https://www.data.gouv.fr/dataservices/api-annuaire-de-ladministration-et-des-services-publics">DILA · Annuaire de l’administration</a></li>
-      <li><a href="https://www.data.gouv.fr/dataservices/annuaire-de-leducation-nationale">Ministère de l’Éducation nationale · Annuaire</a></li>
-      <li><a href="https://www.prix-carburants.gouv.fr/rubrique/opendata/">Ministère de l’Économie · Prix des carburants</a></li>
     </ul>
-    <p>Distances à vol d’oiseau. Les services publics sont recherchés dans la commune ou l’arrondissement sélectionné. Les prix affichent la date du dernier relevé disponible.</p>
   </footer>
 </main>
 </body>

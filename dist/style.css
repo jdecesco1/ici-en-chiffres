@@ -16,33 +16,14 @@ form{flex:1 1 21rem}
 input,select,button{font:inherit;border:1px solid var(--line);border-radius:.6rem;min-height:2.75rem;padding:.5rem .8rem;color:inherit;background:white}
 input{min-width:0;flex:1 1 10rem}
 button{cursor:pointer;font-weight:650}
-#gps,button[aria-pressed=true]{color:#fff;background:var(--green);border-color:var(--green)}
+#gps{color:#fff;background:var(--green);border-color:var(--green)}
 :focus-visible{outline:3px solid #a04b12;outline-offset:3px}
 #suggestions{padding:0;list-style:none;display:grid;gap:.35rem}#suggestions[hidden]{display:none}
 #suggestions button{text-align:left}
-.section-header{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.65rem}
-.section-header label{white-space:nowrap}
-#place-detail,#results-status{color:#405b50}
-#map{position:relative;isolation:isolate;overflow:hidden;height:clamp(15rem,45vw,25rem);background:#dfeae4;border:1px solid var(--line);border-radius:1rem}
-#tiles,#markers{position:absolute;inset:0;pointer-events:none}
-#tiles img{position:absolute;width:256px;height:256px;max-width:none}
-.pin{position:absolute;transform:translate(-50%,-50%);background:var(--marker);border:2px solid white;box-shadow:0 1px 5px #0007;border-radius:100%;padding:0;width:26px;height:26px;min-height:0;color:white;font-size:.75rem;pointer-events:auto}
-.pin.origin{width:18px;height:18px;z-index:1;background:#172e29}
-.zoom{position:absolute;top:.6rem;right:.6rem;display:grid;gap:.2rem;z-index:2}.zoom button{width:2.75rem;font-size:1.2rem}
-.attribution{position:absolute;bottom:0;right:0;background:#fffe;padding:.15rem .45rem;font-size:.78rem;z-index:2}
-#filters{display:flex;flex-wrap:wrap;gap:.35rem;margin:1rem 0 .6rem}
-#filters button{border-radius:2rem}
-#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.7rem;margin-top:.75rem}
-.card{display:grid;align-content:start;gap:.35rem;background:white;border:1px solid var(--line);border-radius:.85rem;padding:1rem;overflow-wrap:anywhere}
-.card h3{font-size:1.08rem;line-height:1.3}
-.meta,.card small{color:#405b50}.meta{display:flex;justify-content:space-between;gap:.45rem;font-size:.9rem}
-.card a{width:fit-content;color:#175441}
-.prices{margin:0;padding-left:1.2rem}
 footer{margin-top:2.25rem;border-top:1px solid var(--line);padding:1.25rem 0 2rem}
 footer ul{padding-left:1.2rem}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
-.masthead nav{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:flex-end}
 #epidemies{margin-bottom:1.75rem;padding:clamp(.8rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:white;scroll-margin-top:1rem}
 .health-controls{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:.8rem 0}
 .health-controls label{display:grid;gap:.2rem;max-width:100%;font-weight:650}

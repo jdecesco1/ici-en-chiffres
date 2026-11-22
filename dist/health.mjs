@@ -134,12 +134,12 @@ export function initHealthMap(initialCenter) {
 
   function locate(position) {
     center = position;
-    if (!features.length) return;
     const point = [position.lon, position.lat];
     const match = features.find(feature => polygons(feature).some(([shell, ...holes]) =>
       insideRing(point, shell) && !holes.some(hole => insideRing(point, hole))));
     region.value = match?.properties.code || '';
     render();
+    return match?.properties.nom;
   }
 
   function addRegion(feature, project) {
@@ -202,5 +202,8 @@ export function initHealthMap(initialCenter) {
   region.addEventListener('change', render);
   disease.addEventListener('change', update);
   update();
-  return locate;
+  return async (position, signal) => {
+    await boundaries;
+    if (!signal.aborted) return locate(position);
+  };
 }
