@@ -1,6 +1,7 @@
 import {initHealthMap} from './health.mjs';
 import {initPollen} from './pollen.mjs';
 import {initViolences} from './violences.mjs';
+import {initRoad} from './road.mjs';
 
 const byId = id => document.getElementById(id);
 const gps = byId('gps');
@@ -9,8 +10,10 @@ const suggestions = byId('suggestions');
 const health = initHealthMap({lat: 48.85, lon: 2.35});
 const showPollen = initPollen();
 const showViolences = initViolences();
+const road = initRoad();
 const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
-let place = {commune: {code: '75056', name: 'Paris'}};
+let place = {position: {lat: 48.85, lon: 2.35}, commune: {code: '75056', name: 'Paris'}};
+let selectedIndicator;
 let pollenPlace;
 let pollenLookup;
 let locationRequest;
@@ -25,17 +28,22 @@ function refreshPollen() {
 }
 
 function selectIndicator(key) {
+  selectedIndicator = key;
   const pollen = key === 'pollens';
   const violence = key === 'violences';
+  const traffic = key === 'accidents' || key === 'accidents-live';
   for (const button of indicatorButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
   }
   byId('pollens').hidden = !pollen;
   byId('violences').hidden = !violence;
-  byId('commune-privacy').hidden = !pollen && !violence;
-  byId('epidemies').hidden = pollen || violence;
+  byId('road').hidden = !traffic;
+  byId('commune-privacy').hidden = !pollen && !violence && key !== 'accidents';
+  byId('epidemies').hidden = pollen || violence || traffic;
+  if (!traffic) road.stop();
   if (pollen) refreshPollen();
   else if (violence) showViolences(place, lookupCommune);
+  else if (traffic) road.show(key, place, lookupCommune);
   else health.selectIndicator(key);
 }
 
@@ -59,6 +67,7 @@ function setPlace(nextPlace) {
   place = nextPlace;
   if (!byId('pollens').hidden) refreshPollen();
   if (!byId('violences').hidden) showViolences(place, lookupCommune);
+  if (!byId('road').hidden) road.show(selectedIndicator, place, lookupCommune);
 }
 
 function startLocation() {
@@ -149,7 +158,7 @@ byId('search').onsubmit = async event => {
         suggestions.hidden = true;
         locationStatus.textContent = 'Sélection de la région…';
         const {citycode, city} = feature.properties;
-        setPlace({commune: {code: citycode, name: city}});
+        setPlace({position: {lat, lon}, commune: {code: citycode, name: city}, label: feature.properties.label});
         await selectRegion({lat, lon}, signal, feature.properties.label);
       };
       item.append(button);

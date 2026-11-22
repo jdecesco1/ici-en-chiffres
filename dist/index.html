@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
-<meta name="description" content="Explorez les données locales sur les épidémies respiratoires, les pollens et les violences physiques enregistrées.">
+<meta name="description" content="Explorez les données locales sur les épidémies respiratoires, les pollens, les violences physiques et les accidents routiers.">
 <title>À deux pas · Indicateurs locaux</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -22,6 +22,8 @@
       <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
       <button type="button" data-indicator="pollens" aria-pressed="false">Pollens</button>
       <button type="button" data-indicator="violences" aria-pressed="false">Violences physiques</button>
+      <button type="button" data-indicator="accidents" aria-pressed="false">Accidents corporels</button>
+      <button type="button" data-indicator="accidents-live" aria-pressed="false">Accidents en cours</button>
     </div>
     <div class="location-actions">
       <button type="button" id="gps">Utiliser ma position</button>
@@ -93,6 +95,39 @@
       <h3 id="violences-history-title">Évolution annuelle du département</h3>
       <div id="violences-history"></div>
     </section>
+  </section>
+  <section id="road" aria-labelledby="road-title" hidden>
+    <h2 id="road-title">Accidents corporels de la route</h2>
+    <p id="road-scope"></p>
+    <p id="road-place"></p>
+    <div class="road-controls">
+      <label>Rayon
+        <select id="road-radius">
+          <option value="1">1 km</option><option value="2">2 km</option>
+          <option value="5" selected>5 km</option><option value="10">10 km</option>
+          <option value="25">25 km</option><option value="50">50 km</option>
+        </select>
+      </label>
+      <label id="road-fatal-label"><input type="checkbox" id="road-fatal"> Accidents mortels uniquement</label>
+      <button type="button" id="road-refresh" hidden>Actualiser</button>
+    </div>
+    <div class="road-map-frame">
+      <svg id="road-map" viewBox="0 0 640 400" aria-label="Carte des accidents à proximité"><g></g><g></g></svg>
+      <a href="https://cartes.gouv.fr/">Fond de carte © IGN</a>
+    </div>
+    <p id="road-status" role="status">Chargement des données…</p>
+    <div id="road-detail" role="status"></div>
+    <ul id="road-events" aria-label="Accidents par ordre de distance"></ul>
+    <button type="button" id="road-more" hidden>Afficher plus d’accidents</button>
+    <section id="road-history" class="health-trends" aria-labelledby="road-history-title" hidden>
+      <h3 id="road-history-title">Évolution annuelle du département</h3>
+      <p>Accidents corporels enregistrés dans l’ensemble du département.</p>
+      <div id="road-history-bars"></div>
+    </section>
+    <div class="road-sources">
+      <a id="road-annual-source" href="https://www.data.gouv.fr/datasets/bases-de-donnees-annuelles-des-accidents-corporels-de-la-circulation-routiere-annees-de-2005-a-2025">Source · ONISR, base BAAC</a>
+      <a id="road-live-source" href="https://transport.data.gouv.fr/datasets/evenements-routiers-sur-le-reseau-routier-national-non-concede" hidden>Source · Bison Futé et directions interdépartementales des routes</a>
+    </div>
   </section>
   <footer id="sources"><h2>Sources officielles</h2>
     <ul>

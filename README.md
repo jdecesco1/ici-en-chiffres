@@ -21,3 +21,9 @@ The application shell is cached. Current surveillance data and address search re
 ## Violences physiques hors cadre familial
 
 The initial release embeds the [SSMSI July 2026 open data edition](https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales). It contains annual victim counts and official rates per 1,000 inhabitants for 2021–2025. Department and commune data come from the respective official tables. Commune rows marked as unpublished are omitted. The map uses 2026 department outlines generalized to 1 km. A future SSMSI edition requires refreshing the bundled snapshot.
+
+## Accidents routiers
+
+The historical layer uses ONISR BAAC records for 2025, with a fatal-accident filter based on at least one fatality in the user file. Department charts count all recorded injury crashes for 2021–2025. To regenerate the local dataset, download the five characteristics CSVs as `caract-2021.csv` through `caract-2025.csv` and the 2025 users CSV as `usagers-2025.csv`, then run `python3 scripts/import-baac.py /path/to/csvs`.
+
+The ongoing layer fetches the hourly Bison Futé DATEX II aggregate through the site's same-origin Worker. The browser filters distance locally. Build the Worker with `node scripts/build-worker.mjs`.
