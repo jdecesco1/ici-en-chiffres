@@ -1,4 +1,4 @@
-const version = 'a-deux-pas-shell-v5';
+const version = 'a-deux-pas-shell-v6';
 const assets = ['./', './style.css', './app.mjs', './health.mjs', './pollen.mjs', './regions.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const shellUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 

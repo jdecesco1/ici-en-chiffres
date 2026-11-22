@@ -129,7 +129,6 @@ function drawTrend(card, weeks, region, color) {
 
 export function initHealthMap(initialCenter) {
   const byId = id => document.getElementById(id);
-  const disease = byId('health-disease');
   const region = byId('health-region');
   const svg = byId('health-map');
   const detail = byId('health-detail');
@@ -138,14 +137,16 @@ export function initHealthMap(initialCenter) {
   const paths = new Map();
   let features = [];
   let center = initialCenter;
+  let selected = 'flu';
   const readings = new Map();
+  const pending = new Set();
   const failed = new Set();
   let boundariesFailed = false;
 
   function render() {
     const code = region.value;
-    const data = readings.get(disease.value);
-    const error = boundariesFailed || failed.has(disease.value) ? 'Données de surveillance temporairement indisponibles.' : '';
+    const data = readings.get(selected);
+    const error = boundariesFailed || failed.has(selected) ? 'Données de surveillance temporairement indisponibles.' : '';
     const value = data?.values.get(code);
     const previous = data?.previous.get(code);
     const ceiling = Math.max(.001, ...(data?.values.values() || []));
@@ -161,7 +162,7 @@ export function initHealthMap(initialCenter) {
     detail.replaceChildren();
     const lines = error ? [error] : !data ? ['Chargement des données Odissé…'] : [
       region.selectedOptions[0]?.textContent || 'Région non déterminée',
-      diseases[disease.value].label,
+      diseases[selected].label,
       value === undefined ? 'Non communiqué' : percent.format(value),
       value === undefined ? '' : 'Des passages aux urgences avec diagnostic renseigné.',
       Number.isFinite(value) && Number.isFinite(previous)
@@ -232,40 +233,43 @@ export function initHealthMap(initialCenter) {
       ? region.selectedOptions[0].textContent + ' · Part des passages aux urgences · Semaines à partir des dates indiquées'
       : 'Choisissez une région pour voir les tendances.';
     cards.replaceChildren();
-    for (const [key, indicator] of Object.entries(diseases)) {
-      const card = document.createElement('article');
-      card.className = 'trend-card';
-      const title = document.createElement('h4');
-      title.textContent = indicator.name;
-      const scope = document.createElement('p');
-      scope.textContent = indicator.age === '0 an' ? 'Moins d’un an' : 'Tous âges';
-      card.append(title, scope);
-      cards.append(card);
-      const weeks = readings.get(key)?.weeks;
-      if (code && weeks?.length) {
-        drawTrend(card, weeks, code, indicator.color);
-      } else if (code) {
-        const message = document.createElement('p');
-        message.textContent = failed.has(key) ? 'Données temporairement indisponibles.'
-          : readings.has(key) ? 'Non communiqué' : 'Chargement…';
-        card.append(message);
-      }
+    if (!code) return;
+    const card = document.createElement('div');
+    card.className = 'trend-card';
+    cards.append(card);
+    const weeks = readings.get(selected)?.weeks;
+    if (weeks?.length) {
+      drawTrend(card, weeks, code, diseases[selected].color);
+    } else {
+      const message = document.createElement('p');
+      message.textContent = failed.has(selected) ? 'Données temporairement indisponibles.'
+        : readings.has(selected) ? 'Non communiqué' : 'Chargement…';
+      card.append(message);
     }
   }
 
-  function changeIndicator() {
-    byId('health-source').href = `${origin}/explore/assets/${diseases[disease.value].dataset}/`;
+  function selectIndicator(key) {
+    selected = key;
+    const indicator = diseases[key];
+    byId('epidemies-title').textContent = indicator.name;
+    byId('health-source').href = `${origin}/explore/assets/${indicator.dataset}/`;
+    if (!readings.has(key) && !pending.has(key)) {
+      failed.delete(key);
+      pending.add(key);
+      surveillance(key).then(data => readings.set(key, data)).catch(() => failed.add(key)).finally(() => {
+        pending.delete(key);
+        if (selected === key) render();
+      });
+    }
     render();
   }
 
   region.addEventListener('change', render);
-  disease.addEventListener('change', changeIndicator);
-  changeIndicator();
-  for (const key of Object.keys(diseases)) {
-    surveillance(key).then(data => readings.set(key, data)).catch(() => failed.add(key)).finally(render);
-  }
-  return async (position, signal) => {
-    await boundaries;
-    if (!signal.aborted) return locate(position);
+  return {
+    selectIndicator,
+    async locate(position, signal) {
+      await boundaries;
+      if (!signal.aborted) return locate(position);
+    }
   };
 }

@@ -5,10 +5,55 @@ const byId = id => document.getElementById(id);
 const gps = byId('gps');
 const locationStatus = byId('location-status');
 const suggestions = byId('suggestions');
-const locateRegion = initHealthMap({lat: 48.85, lon: 2.35});
+const health = initHealthMap({lat: 48.85, lon: 2.35});
 const showPollen = initPollen();
+const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
+let place = {commune: {code: '75056', name: 'Paris'}};
+let pollenPlace;
+let pollenLookup;
 let locationRequest;
-showPollen({code: '75056', name: 'Paris'});
+
+function refreshPollen() {
+  if (pollenPlace === place) return;
+  pollenPlace = place;
+  pollenLookup?.abort();
+  pollenLookup = new AbortController();
+  if (place.commune) showPollen(place.commune);
+  else pollenAtPosition(place.position, pollenLookup.signal);
+}
+
+function selectIndicator(key) {
+  const pollen = key === 'pollens';
+  for (const button of indicatorButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
+  }
+  byId('pollens').hidden = !pollen;
+  byId('pollen-privacy').hidden = !pollen;
+  byId('epidemies').hidden = pollen;
+  if (pollen) refreshPollen();
+  else health.selectIndicator(key);
+}
+
+const readIndicator = () => indicatorButtons.find(button => '#' + button.dataset.indicator === location.hash);
+
+for (const button of indicatorButtons) {
+  button.onclick = () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    const key = button.dataset.indicator;
+    history.replaceState(null, '', '#' + key);
+    selectIndicator(key);
+  };
+}
+window.addEventListener('hashchange', () => {
+  const button = readIndicator();
+  if (button) selectIndicator(button.dataset.indicator);
+});
+selectIndicator(readIndicator()?.dataset.indicator || 'flu');
+
+function setPlace(nextPlace) {
+  place = nextPlace;
+  if (!byId('pollens').hidden) refreshPollen();
+}
 
 function startLocation() {
   locationRequest?.abort();
@@ -18,11 +63,11 @@ function startLocation() {
   return locationRequest.signal;
 }
 
-async function selectRegion(position, signal) {
+async function selectRegion(position, signal, label) {
   try {
-    const name = await locateRegion(position, signal);
+    const name = await health.locate(position, signal);
     if (!signal.aborted) {
-      locationStatus.textContent = name ? `Région sélectionnée · ${name}` : 'Aucune région couverte à cet emplacement.';
+      locationStatus.textContent = label ? `Lieu sélectionné · ${label}` : name ? 'Position mise à jour.' : 'Aucune région couverte à cet emplacement.';
     }
   } catch {
     if (!signal.aborted) locationStatus.textContent = 'La carte régionale est momentanément indisponible.';
@@ -30,6 +75,8 @@ async function selectRegion(position, signal) {
 }
 
 async function pollenAtPosition(position, signal) {
+  showPollen({});
+  byId('pollen-status').textContent = 'Recherche de la commune…';
   const url = new URL('https://geo.api.gouv.fr/communes');
   url.search = new URLSearchParams({lat: position.lat, lon: position.lon, fields: 'code,nom'});
   try {
@@ -53,7 +100,8 @@ gps.onclick = () => {
   navigator.geolocation.getCurrentPosition(async ({coords}) => {
     if (signal.aborted) return;
     const position = {lat: coords.latitude, lon: coords.longitude};
-    await Promise.all([selectRegion(position, signal), pollenAtPosition(position, signal)]);
+    setPlace({position});
+    await selectRegion(position, signal);
     if (!signal.aborted) gps.disabled = false;
   }, () => {
     if (signal.aborted) return;
@@ -89,7 +137,8 @@ byId('search').onsubmit = async event => {
         suggestions.hidden = true;
         locationStatus.textContent = 'Sélection de la région…';
         const {citycode, city} = feature.properties;
-        await Promise.all([selectRegion({lat, lon}, signal), showPollen({code: citycode, name: city})]);
+        setPlace({commune: {code: citycode, name: city}});
+        await selectRegion({lat, lon}, signal, feature.properties.label);
       };
       item.append(button);
       suggestions.append(item);

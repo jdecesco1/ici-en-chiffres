@@ -16,7 +16,12 @@
 <main class="wrap">
   <section class="intro">
     <h1>Santé près de chez vous</h1>
-    <p>Suivez les prévisions de pollens dans votre commune et les épidémies respiratoires dans votre région.</p>
+    <div class="indicator-picker" role="group" aria-label="Choisir un indicateur">
+      <button type="button" data-indicator="flu" aria-pressed="true">Grippe</button>
+      <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
+      <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
+      <button type="button" data-indicator="pollens" aria-pressed="false">Pollens</button>
+    </div>
     <div class="location-actions">
       <button type="button" id="gps">Utiliser ma position</button>
       <form id="search">
@@ -25,26 +30,19 @@
         <button type="submit">Rechercher</button>
       </form>
     </div>
-    <small>Si vous utilisez le GPS, votre position est envoyée à l’API Découpage administratif pour identifier votre commune.</small>
+    <small id="pollen-privacy" hidden>Pour les pollens, l’API Découpage administratif utilise votre position GPS pour identifier votre commune.</small>
     <p id="location-status" role="status"></p>
     <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
   </section>
-  <section id="pollens" aria-labelledby="pollens-title">
+  <section id="pollens" aria-labelledby="pollens-title" hidden>
     <h2 id="pollens-title">Pollens</h2>
     <p id="pollen-status" role="status">Chargement des prévisions…</p>
     <div id="pollen-days" class="pollen-days"></div>
     <a class="pollen-source" href="https://www.data.gouv.fr/datasets/indice-pollen">Source · Atmo France</a>
   </section>
   <section id="epidemies" aria-labelledby="epidemies-title">
-    <h2 id="epidemies-title">Carte régionale</h2>
+    <h2 id="epidemies-title">Grippe</h2>
     <div class="health-controls">
-      <label>Indicateur
-        <select id="health-disease">
-          <option value="flu">Grippe</option>
-          <option value="bronchiolitis">Bronchiolite</option>
-          <option value="covid">COVID-19</option>
-        </select>
-      </label>
       <label>Région <select id="health-region" disabled><option>Chargement…</option></select></label>
     </div>
     <div class="health-layout">
@@ -68,7 +66,6 @@
       <h3 id="health-trends-title">Évolution sur quatre semaines</h3>
       <p id="health-trends-region"></p>
       <div id="health-charts" class="health-charts"></div>
-      <p class="trend-note">Chaque graphique a sa propre échelle verticale.</p>
     </section>
   </section>
   <footer id="sources"><h2>Sources officielles</h2>

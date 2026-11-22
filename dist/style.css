@@ -45,7 +45,7 @@ footer ul{padding-left:1.2rem}
 
 .health-trends{margin-top:1.25rem}
 .health-trends>p{color:#405b50;margin:.2rem 0 .65rem}
-.health-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+.health-charts{max-width:32rem}
 .trend-card{background:#f4f7f3;border:1px solid var(--line);border-radius:.8rem;padding:.75rem;min-width:0}
 .trend-card h4{margin:0;font-size:1.05rem}
 .trend-card p{color:#405b50;font-size:.9rem}
@@ -54,7 +54,6 @@ footer ul{padding-left:1.2rem}
 .trend-weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:.2rem;margin:0;padding:0;list-style:none;font-size:.8rem}
 .trend-weeks span,.trend-weeks strong{display:block}
 .trend-weeks strong{overflow-wrap:anywhere}
-@media(max-width:55rem){.health-charts{grid-template-columns:1fr}}
 
 #pollens{margin-bottom:1.25rem;padding:clamp(.8rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:#fff}
 #pollen-status{color:#405b50}
@@ -64,3 +63,8 @@ footer ul{padding-left:1.2rem}
 .pollen-day time,.pollen-source{font-size:.9rem;color:#405b50}
 .pollen-level{font-weight:750;margin-top:.3rem}
 @media(max-width:37rem){.pollen-days{grid-template-columns:1fr}}
+
+.indicator-picker{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1rem}
+.indicator-picker button{border-radius:1.5rem;min-height:2.75rem}
+.indicator-picker button[aria-pressed=true]{color:#fff;background:var(--green);border-color:var(--green)}
+.intro small[hidden]{display:none}
