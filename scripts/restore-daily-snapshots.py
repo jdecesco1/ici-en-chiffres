@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
@@ -15,7 +15,10 @@ url = urlsplit(site)
 if url.scheme != 'https' or not url.hostname or url.path or url.query or url.fragment or url.username:
     raise SystemExit('Set CLOUDFLARE_SITE_URL to the public HTTPS origin. Run a full refresh first.')
 
-with urlopen(site + '/data/v1/daily-refresh.zip', timeout=30) as response:
+request = Request(site + '/data/v1/daily-refresh.zip', headers={
+    'User-Agent': 'IciEnChiffresRefresh/1.0',
+})
+with urlopen(request, timeout=30) as response:
     data = response.read(16 * 1024 * 1024 + 1)
 if len(data) > 16 * 1024 * 1024:
     raise SystemExit('The published daily archive exceeds 16 MiB.')
