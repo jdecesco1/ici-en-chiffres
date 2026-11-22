@@ -1,3 +1,6 @@
 
 /dist/server/
 /dist/.openai/
+/.cloudflare-data/
+/.cloudflare-public/
+/.wrangler/

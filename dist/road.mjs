@@ -1,3 +1,4 @@
+import {snapshots} from './runtime.mjs';
 import {shape} from './health.mjs';
 import {departmentCode} from './violences.mjs';
 
@@ -50,6 +51,14 @@ export function parseLive(xml, now = Date.now()) {
     events.set(id, {lat: Number(lat), lon: Number(lon), time: starts, road, note, version});
   }
   return {published, points: [...events.values()]};
+}
+
+function readRoadSnapshot({published, points}, now = Date.now()) {
+  const time = Date.parse(published);
+  if (!Number.isFinite(time)) throw new Error('Date de publication invalide');
+  return {published: time, points: points
+    .filter(point => !(Date.parse(point.time) > now || Date.parse(point.ends) <= now))
+    .map(point => ({...point, road: point.road?.replace(/^([A-Z]+)0+(?=\d)/, '$1')}))};
 }
 
 function cellsAround(place, radius) {
@@ -234,8 +243,8 @@ export function initRoad() {
     try {
       if (current === 'accidents-live') {
         if (force || !live || Date.now() - liveReadAt > 60000) {
-          const response = await request('./api/road-accidents', signal);
-          const result = parseLive(await response.text());
+          const response = await request(snapshots ? snapshots + 'road-accidents.json' : './api/road-accidents', signal);
+          const result = snapshots ? readRoadSnapshot(await response.json()) : parseLive(await response.text());
           if (signal.aborted) return;
           live = result;
           liveReadAt = Date.now();

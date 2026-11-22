@@ -1,3 +1,5 @@
+import {snapshots} from './runtime.mjs';
+
 const source = 'https://data.atmo-france.org/geoserver/ind_pol/ows';
 const days = ['Aujourd’hui', 'Demain', 'Après-demain'];
 const parisDate = new Intl.DateTimeFormat('fr-FR', {dateStyle: 'long', timeZone: 'Europe/Paris'});
@@ -20,9 +22,25 @@ export async function fetchForecast(code, signal, now = new Date()) {
   const today = dayKey.format(now);
   const noon = Date.parse(today + 'T12:00:00Z');
   const dates = days.map((_, index) => new Date(noon + index * 86400000));
-  const url = new URL(source);
   const commune = communeCode(code);
   if (!commune) throw new Error('Commune indisponible');
+  const forecast = snapshots
+    ? await loadPollenSnapshot(commune, signal)
+    : await fetchAtmo(commune, today, signal);
+  return dates.map((date, index) => ({
+    date, day: days[index], row: forecast?.days[dayKey.format(date)], name: forecast?.name
+  }));
+}
+
+async function loadPollenSnapshot(commune, signal) {
+  const response = await fetch(snapshots + 'pollen/' + commune.slice(0, 2) + '.json',
+    {signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json())[commune];
+}
+
+async function fetchAtmo(commune, today, signal) {
+  const url = new URL(source);
   url.search = new URLSearchParams({
     service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: 'ind_pol:ind_pol',
     outputFormat: 'application/json', count: 12, sortBy: 'date_ech A,date_dif D',
@@ -31,10 +49,14 @@ export async function fetchForecast(code, signal, now = new Date()) {
   const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])});
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const {features} = await response.json();
-  const rows = features.map(feature => feature.properties);
-  return dates.map((date, index) => ({
-    date, day: days[index], row: rows.find(row => row.date_ech === dayKey.format(date))
-  }));
+  const rows = {};
+  for (const {properties: row} of features) {
+    const dominant = Object.entries(species).filter(([key]) =>
+      row['code_' + key] === row.code_qual && (row.code_qual > 1 || row['conc_' + key] > 0)
+    ).map(([, label]) => label);
+    rows[row.date_ech] ??= {level: row.code_qual, label: row.lib_qual, dominant};
+  }
+  return {name: features[0]?.properties.lib_zone, days: rows};
 }
 
 function text(tag, value, className) {
@@ -66,20 +88,15 @@ export function initPollen() {
     try {
       const forecast = await fetchForecast(code, signal);
       if (signal.aborted) return;
-      status.textContent = forecast.find(item => item.row)?.row.lib_zone || name || 'Commune sélectionnée';
+      status.textContent = forecast[0]?.name || name || 'Commune sélectionnée';
       for (const {date, day, row} of forecast) {
         const card = text('article', '', 'pollen-day');
         const dateNode = text('time', parisDate.format(date));
         dateNode.dateTime = dayKey.format(date);
         card.append(text('h3', day), dateNode);
-        const level = row && row.code_qual >= 1 && row.code_qual <= 6;
-        card.append(text('p', level ? row.lib_qual : 'Non communiqué', 'pollen-level'));
-        if (level) {
-          const dominant = Object.entries(species).filter(([key]) =>
-            row['code_' + key] === row.code_qual && (row.code_qual > 1 || row['conc_' + key] > 0)
-          ).map(([, label]) => label);
-          if (dominant.length) card.append(text('p', `Pollens dominants · ${dominant.join(', ')}`));
-        }
+        const level = row && row.level >= 1 && row.level <= 6;
+        card.append(text('p', level ? row.label : 'Non communiqué', 'pollen-level'));
+        if (level && row.dominant.length) card.append(text('p', `Pollens dominants · ${row.dominant.join(', ')}`));
         cards.append(card);
       }
     } catch {

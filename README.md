@@ -1,4 +1,4 @@
-# À deux pas
+# Ici en chiffres
 
 French-language web app for exploring weekly respiratory surveillance by region and pollen forecasts by commune.
 
@@ -27,3 +27,33 @@ The initial release embeds the [SSMSI July 2026 open data edition](https://www.d
 The historical layer uses ONISR BAAC records for 2025, with a fatal-accident filter based on at least one fatality in the user file. Department charts count all recorded injury crashes for 2021–2025. To regenerate the local dataset, download the five characteristics CSVs as `caract-2021.csv` through `caract-2025.csv` and the 2025 users CSV as `usagers-2025.csv`, then run `python3 scripts/import-baac.py /path/to/csvs`.
 
 The ongoing layer fetches the hourly Bison Futé DATEX II aggregate through the site's same-origin Worker. The browser filters distance locally. Build the Worker with `node scripts/build-worker.mjs`.
+
+## Cloudflare Free public beta
+
+`wrangler.jsonc` deploys the staged PWA as Workers Static Assets. The public beta reads the same static snapshots for every visitor. The existing Sites deployment still uses the original upstream endpoints.
+
+```sh
+python3 scripts/refresh-snapshots.py
+python3 scripts/build-cloudflare.py
+npx wrangler deploy --dry-run
+npx wrangler deploy
+```
+
+Authenticate Wrangler with `npx wrangler login` in the target account before the first live deployment. For local verification, run `npx wrangler dev` after staging. The public build does not require a Worker script or a paid storage binding.
+
+The [refresh workflow](.github/workflows/refresh-cloudflare.yml) runs daily at 13:40 Paris time. It refreshes pollen, respiratory surveillance and Bison Futé. At :40 of every other hour it refreshes Bison Futé only, reusing the daily files from the last deployment. A failed run leaves the last published deployment available.
+
+To activate it, push this project to the default branch of a GitHub repository with Actions enabled. Set the Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` using the [Cloudflare CI setup](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/), then run **Refresh Cloudflare data** manually once. Set the repository variable `CLOUDFLARE_SITE_URL` to the resulting public HTTPS origin, without a path. The hourly workflow uses that origin to load the published daily archive.
+
+### Shared data for future iOS and Android clients
+
+The following HTTPS paths are versioned independently of the UI. Clients can cache them and render their own maps and charts.
+
+| Path | Format |
+| --- | --- |
+| `/data/v1/respiratory.json` | Indicator keys with observations containing `region` (INSEE code), `date` (reporting week start) and `share` (fraction, or null if unavailable). |
+| `/data/v1/pollen-index.json` | Snapshot date and available department keys. |
+| `/data/v1/pollen/{department}.json` | INSEE commune code to commune name and days keyed by ISO date. Each day contains the reported level, label and dominant pollens. Atmo France and AASQA, ODbL. |
+| `/data/v1/road-accidents.json` | Source publication timestamp and geolocated accident records with available validity dates, road and public comment. Filter by validity and distance on the device. |
+
+Historical accident tiles and violence data are also served as static files. For a native release, publish their agreed schemas under versioned paths before older app releases begin depending on them. Address search, GPS-to-commune lookup and IGN tiles still use their current geographic services.

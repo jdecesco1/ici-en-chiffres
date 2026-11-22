@@ -1,3 +1,5 @@
+import {snapshots} from './runtime.mjs';
+
 const origin = 'https://odisse.santepubliquefrance.fr';
 const diseases = {
   flu: {
@@ -30,6 +32,21 @@ async function getJson(url, signals = []) {
 }
 
 export async function surveillance(disease, signal) {
+  const results = snapshots
+    ? (await getJson(snapshots + 'respiratory.json', signal ? [signal] : []))[disease]
+    : await fetchSurveillance(disease, signal);
+  const start = Date.parse(results[0]?.date);
+  const weeks = Number.isFinite(start) ? Array.from({length: 4}, (_, index) => {
+    const time = start - (3 - index) * weekMs;
+    const date = new Date(time).toISOString().slice(0, 10);
+    const values = new Map(results.filter(row => row.date === date && Number.isFinite(row.share))
+      .map(row => [row.region, row.share]));
+    return {time, values};
+  }) : [];
+  return {start, weeks, values: weeks[3]?.values ?? new Map(), previous: weeks[2]?.values ?? new Map()};
+}
+
+async function fetchSurveillance(disease, signal) {
   const {dataset, field, age} = diseases[disease];
   const url = new URL(`${origin}/api/explore/v2.1/catalog/datasets/${dataset}/records`);
   url.search = new URLSearchParams({
@@ -39,15 +56,7 @@ export async function surveillance(disease, signal) {
     limit: 100
   });
   const {results} = await getJson(url, signal ? [signal] : []);
-  const start = Date.parse(results[0]?.date_complet);
-  const weeks = Number.isFinite(start) ? Array.from({length: 4}, (_, index) => {
-    const time = start - (3 - index) * weekMs;
-    const date = new Date(time).toISOString().slice(0, 10);
-    const values = new Map(results.filter(row => row.date_complet === date && Number.isFinite(row[field]))
-      .map(row => [row.region, row[field] / 100000]));
-    return {time, values};
-  }) : [];
-  return {start, weeks, values: weeks[3]?.values ?? new Map(), previous: weeks[2]?.values ?? new Map()};
+  return results.map(row => ({date: row.date_complet, region: row.region, share: Number.isFinite(row[field]) ? row[field] / 100000 : null}));
 }
 
 export const polygons = ({geometry}) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
