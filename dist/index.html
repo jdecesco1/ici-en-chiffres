@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
-<meta name="description" content="Suivez les passages aux urgences pour grippe, bronchiolite et COVID-19 par région.">
-<title>À deux pas · Épidémies en France</title>
+<meta name="description" content="Suivez les épidémies respiratoires par région et les prévisions de pollens par commune.">
+<title>À deux pas · Épidémies et pollens</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -15,8 +15,8 @@
 <header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> À deux pas</div><a href="#sources">Sources officielles</a></div></header>
 <main class="wrap">
   <section class="intro">
-    <h1>Épidémies en France</h1>
-    <p>Suivez chaque semaine les passages aux urgences pour grippe, bronchiolite et COVID-19 dans votre région.</p>
+    <h1>Santé près de chez vous</h1>
+    <p>Suivez les prévisions de pollens dans votre commune et les épidémies respiratoires dans votre région.</p>
     <div class="location-actions">
       <button type="button" id="gps">Utiliser ma position</button>
       <form id="search">
@@ -25,9 +25,15 @@
         <button type="submit">Rechercher</button>
       </form>
     </div>
-    <small>Votre position GPS sert à sélectionner votre région dans votre navigateur.</small>
+    <small>Si vous utilisez le GPS, votre position est envoyée à l’API Découpage administratif pour identifier votre commune.</small>
     <p id="location-status" role="status"></p>
     <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
+  </section>
+  <section id="pollens" aria-labelledby="pollens-title">
+    <h2 id="pollens-title">Pollens</h2>
+    <p id="pollen-status" role="status">Chargement des prévisions…</p>
+    <div id="pollen-days" class="pollen-days"></div>
+    <a class="pollen-source" href="https://www.data.gouv.fr/datasets/indice-pollen">Source · Atmo France</a>
   </section>
   <section id="epidemies" aria-labelledby="epidemies-title">
     <h2 id="epidemies-title">Carte régionale</h2>

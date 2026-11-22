@@ -1,11 +1,14 @@
 import {initHealthMap} from './health.mjs';
+import {initPollen} from './pollen.mjs';
 
 const byId = id => document.getElementById(id);
 const gps = byId('gps');
 const locationStatus = byId('location-status');
 const suggestions = byId('suggestions');
 const locateRegion = initHealthMap({lat: 48.85, lon: 2.35});
+const showPollen = initPollen();
 let locationRequest;
+showPollen({code: '75056', name: 'Paris'});
 
 function startLocation() {
   locationRequest?.abort();
@@ -26,6 +29,19 @@ async function selectRegion(position, signal) {
   }
 }
 
+async function pollenAtPosition(position, signal) {
+  const url = new URL('https://geo.api.gouv.fr/communes');
+  url.search = new URLSearchParams({lat: position.lat, lon: position.lon, fields: 'code,nom'});
+  try {
+    const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])});
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const [commune] = await response.json();
+    if (!signal.aborted) await showPollen({code: commune?.code, name: commune?.nom});
+  } catch {
+    if (!signal.aborted) await showPollen({});
+  }
+}
+
 gps.onclick = () => {
   const signal = startLocation();
   if (!navigator.geolocation) {
@@ -36,7 +52,8 @@ gps.onclick = () => {
   locationStatus.textContent = 'Localisation en cours…';
   navigator.geolocation.getCurrentPosition(async ({coords}) => {
     if (signal.aborted) return;
-    await selectRegion({lat: coords.latitude, lon: coords.longitude}, signal);
+    const position = {lat: coords.latitude, lon: coords.longitude};
+    await Promise.all([selectRegion(position, signal), pollenAtPosition(position, signal)]);
     if (!signal.aborted) gps.disabled = false;
   }, () => {
     if (signal.aborted) return;
@@ -71,7 +88,8 @@ byId('search').onsubmit = async event => {
       button.onclick = async () => {
         suggestions.hidden = true;
         locationStatus.textContent = 'Sélection de la région…';
-        await selectRegion({lat, lon}, signal);
+        const {citycode, city} = feature.properties;
+        await Promise.all([selectRegion({lat, lon}, signal), showPollen({code: citycode, name: city})]);
       };
       item.append(button);
       suggestions.append(item);

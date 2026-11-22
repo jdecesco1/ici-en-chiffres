@@ -55,3 +55,12 @@ footer ul{padding-left:1.2rem}
 .trend-weeks span,.trend-weeks strong{display:block}
 .trend-weeks strong{overflow-wrap:anywhere}
 @media(max-width:55rem){.health-charts{grid-template-columns:1fr}}
+
+#pollens{margin-bottom:1.25rem;padding:clamp(.8rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:#fff}
+#pollen-status{color:#405b50}
+.pollen-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:.65rem 0}
+.pollen-day{background:#f4f7f3;border:1px solid var(--line);border-radius:.75rem;padding:.7rem .85rem}
+.pollen-day h3{font-size:1rem}
+.pollen-day time,.pollen-source{font-size:.9rem;color:#405b50}
+.pollen-level{font-weight:750;margin-top:.3rem}
+@media(max-width:37rem){.pollen-days{grid-template-columns:1fr}}
