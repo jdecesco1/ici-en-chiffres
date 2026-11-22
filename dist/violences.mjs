@@ -128,7 +128,7 @@ export function initViolences() {
   }
 
   select.addEventListener('change', render);
-  return async (place, lookupCommune) => {
+  return async place => {
     if (activePlace === place) return;
     activePlace = place;
     try {
@@ -143,11 +143,7 @@ export function initViolences() {
       return;
     }
     if (activePlace !== place) return;
-    commune = undefined;
-    if (!place.commune) local.textContent = 'Recherche de la commune…';
-    const resolved = place.commune || await lookupCommune(place.position).catch(() => undefined);
-    if (activePlace !== place) return;
-    commune = resolved;
+    commune = place.commune;
     const code = departmentCode(commune?.code);
     select.value = code in dataset.values ? code : '';
     render();

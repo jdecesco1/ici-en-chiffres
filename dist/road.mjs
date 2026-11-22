@@ -284,7 +284,7 @@ export function initRoad() {
     mode = undefined;
   }
 
-  return {stop, show(key, nextPlace, lookupCommune) {
+  return {stop, show(key, nextPlace) {
     if (mode === key && place === nextPlace) return;
     const changed = mode !== key;
     stop();
@@ -306,13 +306,6 @@ export function initRoad() {
     refresh.hidden = !isLive;
     mapView(byId('road-map'), place.position, Number(radius.value), [], () => {});
     if (isLive) timer = setInterval(() => { if (!document.hidden) load(true); }, 300000);
-    if (!isLive && !dept && !place.commune) {
-      lookupCommune(place.position).then(commune => {
-        if (mode !== key || place !== nextPlace) return;
-        dept = departmentCode(commune?.code);
-        if (!history.hidden) renderHistory();
-      }).catch(() => {});
-    }
     load();
   }};
 }

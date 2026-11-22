@@ -15,16 +15,12 @@ const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
 let place = {position: {lat: 48.85, lon: 2.35}, commune: {code: '75056', name: 'Paris'}};
 let selectedIndicator;
 let pollenPlace;
-let pollenLookup;
 let locationRequest;
 
 function refreshPollen() {
   if (pollenPlace === place) return;
   pollenPlace = place;
-  pollenLookup?.abort();
-  pollenLookup = new AbortController();
-  if (place.commune) showPollen(place.commune);
-  else pollenAtPosition(place.position, pollenLookup.signal);
+  showPollen(place.commune || {});
 }
 
 function selectIndicator(key) {
@@ -38,12 +34,11 @@ function selectIndicator(key) {
   byId('pollens').hidden = !pollen;
   byId('violences').hidden = !violence;
   byId('road').hidden = !traffic;
-  byId('commune-privacy').hidden = !pollen && !violence && key !== 'accidents';
   byId('epidemies').hidden = pollen || violence || traffic;
   if (!traffic) road.stop();
   if (pollen) refreshPollen();
-  else if (violence) showViolences(place, lookupCommune);
-  else if (traffic) road.show(key, place, lookupCommune);
+  else if (violence) showViolences(place);
+  else if (traffic) road.show(key, place);
   else health.selectIndicator(key);
 }
 
@@ -66,8 +61,8 @@ selectIndicator(readIndicator()?.dataset.indicator || 'flu');
 function setPlace(nextPlace) {
   place = nextPlace;
   if (!byId('pollens').hidden) refreshPollen();
-  if (!byId('violences').hidden) showViolences(place, lookupCommune);
-  if (!byId('road').hidden) road.show(selectedIndicator, place, lookupCommune);
+  if (!byId('violences').hidden) showViolences(place);
+  if (!byId('road').hidden) road.show(selectedIndicator, place);
 }
 
 function startLocation() {
@@ -78,36 +73,29 @@ function startLocation() {
   return locationRequest.signal;
 }
 
-async function selectRegion(position, signal, label) {
+async function selectPlace(nextPlace, signal) {
+  if (signal.aborted) return;
+  setPlace(nextPlace);
+  const label = nextPlace.label || nextPlace.commune?.name;
+  if (label) locationStatus.textContent = `Lieu sélectionné · ${label}`;
   try {
-    const name = await health.locate(position, signal);
-    if (!signal.aborted) {
-      locationStatus.textContent = label ? `Lieu sélectionné · ${label}` : name ? 'Position mise à jour.' : 'Aucune région couverte à cet emplacement.';
-    }
+    const region = await health.locate(nextPlace.position, signal);
+    if (signal.aborted || label) return;
+    locationStatus.textContent = region
+      ? `Commune non identifiée · Région sélectionnée : ${region}`
+      : 'Commune non identifiée. Recherchez une commune ou une adresse.';
   } catch {
-    if (!signal.aborted) locationStatus.textContent = 'La carte régionale est momentanément indisponible.';
+    if (!signal.aborted && !label) locationStatus.textContent = 'Commune non identifiée. Recherchez une commune ou une adresse.';
   }
 }
 
 async function lookupCommune(position, signal) {
   const url = new URL('https://geo.api.gouv.fr/communes');
   url.search = new URLSearchParams({lat: position.lat, lon: position.lon, fields: 'code,nom'});
-  const signals = signal ? [signal] : [];
-  const response = await fetch(url, {signal: AbortSignal.any([...signals, AbortSignal.timeout(12000)])});
+  const response = await fetch(url, {signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])});
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const [commune] = await response.json();
-  return commune ? {code: commune.code, name: commune.nom} : undefined;
-}
-
-async function pollenAtPosition(position, signal) {
-  showPollen({});
-  byId('pollen-status').textContent = 'Recherche de la commune…';
-  try {
-    const commune = await lookupCommune(position, signal);
-    if (!signal.aborted) await showPollen(commune || {});
-  } catch {
-    if (!signal.aborted) await showPollen({});
-  }
+  return commune?.code && commune.nom ? {code: commune.code, name: commune.nom} : undefined;
 }
 
 gps.onclick = () => {
@@ -121,8 +109,9 @@ gps.onclick = () => {
   navigator.geolocation.getCurrentPosition(async ({coords}) => {
     if (signal.aborted) return;
     const position = {lat: coords.latitude, lon: coords.longitude};
-    setPlace({position});
-    await selectRegion(position, signal);
+    locationStatus.textContent = 'Recherche de votre commune…';
+    const commune = await lookupCommune(position, signal).catch(() => undefined);
+    await selectPlace({position, commune}, signal);
     if (!signal.aborted) gps.disabled = false;
   }, () => {
     if (signal.aborted) return;
@@ -156,10 +145,8 @@ byId('search').onsubmit = async event => {
       button.textContent = feature.properties.label;
       button.onclick = async () => {
         suggestions.hidden = true;
-        locationStatus.textContent = 'Sélection de la région…';
         const {citycode, city} = feature.properties;
-        setPlace({position: {lat, lon}, commune: {code: citycode, name: city}, label: feature.properties.label});
-        await selectRegion({lat, lon}, signal, feature.properties.label);
+        await selectPlace({position: {lat, lon}, commune: {code: citycode, name: city}, label: feature.properties.label}, signal);
       };
       item.append(button);
       suggestions.append(item);
