@@ -155,3 +155,29 @@ main>section:not(.intro)>h2{font-size:clamp(1.55rem,3vw,2.25rem);line-height:1.1
 #road-events button[aria-pressed=true]{background:#edf5f1;border-color:var(--green)}
 #road-events li span{color:#405b50;font-size:.9rem}
 .road-cluster-label{font:700 9px system-ui,sans-serif;fill:white;pointer-events:none}
+
+#insee{margin-bottom:1.75rem;padding:clamp(.9rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:var(--card)}
+.insee-heading{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:.3rem 1rem;margin-bottom:1rem}
+.insee-heading p,.insee-meta,.insee-sources{font-size:.875rem;color:var(--muted)}
+#insee-status:empty,#insee-period:empty{display:none}
+.insee-counts,.insee-comparisons{display:grid;gap:.7rem}
+.insee-counts{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:1.4rem}
+.insee-comparisons{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:.55rem}
+.insee-count,.insee-comparison{min-width:0;border:1px solid var(--line);border-radius:.8rem;padding:.85rem 1rem}
+.insee-count{background:#f0f5e9}
+.insee-count h3,.insee-comparison h4{font-size:1rem;margin:0}
+.insee-count .health-value{display:block;margin:.2rem 0 .35rem}
+.insee-rank{margin-top:.45rem;font-weight:650;font-size:.875rem}
+.insee-pair{display:grid;gap:.4rem;margin:.65rem 0 0}
+.insee-pair>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:.25rem .5rem}
+.insee-pair dt{font-size:.875rem;overflow-wrap:anywhere}
+.insee-pair dd{margin:0;font-weight:700;text-align:right}
+.insee-bar{grid-column:1/-1;position:relative;height:.42rem;border-radius:.3rem;background:#e8eee6;overflow:hidden}
+.insee-bar>span{display:block;position:absolute;top:0;bottom:0;background:#72948a;border-radius:.3rem}
+.insee-pair>div:first-child .insee-bar>span{background:var(--green)}
+.insee-difference{margin-top:.65rem;font-size:.875rem;font-weight:650}
+.insee-sources{display:grid;gap:.4rem;justify-items:start;margin-top:1rem}
+.insee-sources summary{cursor:pointer}
+.insee-sources details p{max-width:75ch;margin:.35rem 0 0}
+@media(max-width:48rem){.insee-counts,.insee-comparisons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:34rem){.insee-counts,.insee-comparisons{grid-template-columns:1fr}}

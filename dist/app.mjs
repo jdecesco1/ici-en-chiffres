@@ -1,3 +1,4 @@
+import {initInsee} from './insee.mjs';
 import {initHealthMap} from './health.mjs';
 import {initPollen} from './pollen.mjs';
 import {initViolences} from './violences.mjs';
@@ -9,6 +10,7 @@ const locationStatus = byId('location-status');
 const suggestions = byId('suggestions');
 const health = initHealthMap({lat: 48.85, lon: 2.35});
 const showPollen = initPollen();
+const showInsee = initInsee();
 const showViolences = initViolences();
 const road = initRoad();
 const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
@@ -25,18 +27,21 @@ function refreshPollen() {
 
 function selectIndicator(key) {
   selectedIndicator = key;
+  const insee = key === 'insee';
   const pollen = key === 'pollens';
   const violence = key === 'violences';
   const traffic = key === 'accidents' || key === 'accidents-live';
   for (const button of indicatorButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
   }
+  byId('insee').hidden = !insee;
   byId('pollens').hidden = !pollen;
   byId('violences').hidden = !violence;
   byId('road').hidden = !traffic;
-  byId('epidemies').hidden = pollen || violence || traffic;
+  byId('epidemies').hidden = insee || pollen || violence || traffic;
   if (!traffic) road.stop();
-  if (pollen) refreshPollen();
+  if (insee) showInsee(place.commune);
+  else if (pollen) refreshPollen();
   else if (violence) showViolences(place);
   else if (traffic) road.show(key, place);
   else health.selectIndicator(key);
@@ -60,6 +65,7 @@ selectIndicator(readIndicator()?.dataset.indicator || 'flu');
 
 function setPlace(nextPlace) {
   place = nextPlace;
+  if (!byId('insee').hidden) showInsee(place.commune);
   if (!byId('pollens').hidden) refreshPollen();
   if (!byId('violences').hidden) showViolences(place);
   if (!byId('road').hidden) road.show(selectedIndicator, place);

@@ -41,6 +41,7 @@
   <nav class="indicators" aria-label="Indicateurs">
     <h2>Indicateurs</h2>
     <div class="indicator-picker" role="group" aria-label="Choisir un indicateur">
+      <button type="button" data-indicator="insee" aria-pressed="false">Chiffres Insee</button>
       <button type="button" data-indicator="flu" aria-pressed="true">Grippe</button>
       <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
       <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
@@ -51,6 +52,28 @@
     </div>
   </nav>
   <p id="map-instructions" class="sr-only">Utilisez les boutons + et − ou les touches + et − pour zoomer. Après avoir zoomé, faites glisser la carte ou utilisez les touches fléchées pour la déplacer. Sur écran tactile, activez « Déplacer la carte » pour utiliser les gestes.</p>
+  <section id="insee" aria-labelledby="insee-title" hidden>
+    <div class="insee-heading">
+      <h2 id="insee-title">Chiffres Insee</h2>
+      <p id="insee-period"></p>
+    </div>
+    <p id="insee-status" role="status"></p>
+    <div id="insee-metrics" hidden>
+      <div class="insee-counts" id="insee-counts"></div>
+      <section aria-labelledby="insee-comparisons-title">
+        <h3 id="insee-comparisons-title">Comparaison avec la France</h3>
+        <div id="insee-comparisons" class="insee-comparisons"></div>
+      </section>
+    </div>
+    <div class="insee-sources">
+      <a id="insee-source" href="https://www.insee.fr/fr/statistiques/2521169">Source · Comparateur de territoires de l’Insee</a>
+      <details id="insee-method" hidden>
+        <summary>Comment lire les comparaisons</summary>
+        <p>Les médianes sont calculées sur les communes couvertes pour chaque indicateur. La position de la population indique la part des autres communes couvertes qui ont moins d’habitants.</p>
+        <p>Les taux de croissance et de chômage sont comparés à la France hors Mayotte. Le niveau de vie et la pauvreté sont comparés à la France métropolitaine.</p>
+      </details>
+    </div>
+  </section>
   <section id="pollens" aria-labelledby="pollens-title" hidden>
     <h2 id="pollens-title">Pollens</h2>
     <p id="pollen-status" role="status">Chargement des prévisions…</p>

@@ -58,3 +58,9 @@ The following HTTPS paths are versioned independently of the UI. Clients can cac
 | `/data/v1/road-accidents.json` | Source publication timestamp and geolocated accident records with available validity dates, road and public comment. Filter by validity and distance on the device. |
 
 Historical accident tiles and violence data are also served as static files. For a native release, publish their agreed schemas under versioned paths before older app releases begin depending on them. Address search and GPS-to-commune lookup use their current geographic services. Road maps use [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
+
+## Chiffres Insee
+
+The commune profile uses the [territorial comparator](https://www.insee.fr/fr/statistiques/2521169), [households census](https://www.insee.fr/fr/statistiques/9006073), and [employment census](https://www.insee.fr/fr/statistiques/9002680). The 2023 snapshot uses 2026 commune boundaries and is served as static data in both builds. Each size benchmark is the median of communes with a published value. The population rank counts only other communes with a strictly smaller published population. Growth and unemployment use the France-excluding-Mayotte reference, and standard of living and poverty use metropolitan France.
+
+To regenerate the snapshot, download the comparator CSV ZIP, the households complementary CSV ZIP, and the resident employment principal CSV ZIP from those source pages. Run `python3 scripts/import-insee.py comparateur_csv.zip DS_RP_MENAGES_COMP_2023_CSV_FR.zip DS_RP_EMPLOI_LR_PRINC_2023_CSV_FR.zip`.
