@@ -1,3 +1,4 @@
+import {fetchIncidence} from './incidence.mjs';
 import {initMapNavigation} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 
@@ -21,10 +22,12 @@ const diseases = {
 };
 const overseas = {'01': 'Guadeloupe', '02': 'Martinique', '03': 'Guyane', '04': 'La Réunion', '06': 'Mayotte'};
 const percent = new Intl.NumberFormat('fr-FR', {style: 'percent', maximumFractionDigits: 2});
+const number = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2});
 const signed = new Intl.NumberFormat('fr-FR', {signDisplay: 'exceptZero', maximumFractionDigits: 2});
 const dateFormat = new Intl.DateTimeFormat('fr-FR', {dateStyle: 'medium', timeZone: 'UTC'});
 const shortDate = new Intl.DateTimeFormat('fr-FR', {day: 'numeric', month: 'short', timeZone: 'UTC'});
 const weekMs = 7 * 86400000;
+const periodLabel = start => `Du ${dateFormat.format(start)} au ${dateFormat.format(start + weekMs - 86400000)}`;
 
 async function getJson(url, signals = []) {
   const response = await fetch(url, {signal: AbortSignal.any([...signals, AbortSignal.timeout(12000)])});
@@ -145,6 +148,12 @@ export function initHealthMap(initialCenter) {
   const detail = byId('health-detail');
   const period = byId('health-period');
   const legend = byId('health-legend');
+  const incidence = byId('health-incidence');
+  const incidenceDetail = byId('incidence-detail');
+  const bulletin = byId('incidence-bulletin');
+  let incidenceReport;
+  let incidenceRequest;
+  let incidenceFailed = false;
   const paths = new Map();
   let features = [];
   let center = initialCenter;
@@ -168,9 +177,7 @@ export function initHealthMap(initialCenter) {
       path.classList.toggle('selected', key === code);
       if (key === code) path.parentElement.append(path);
     }
-    period.textContent = data?.start
-      ? `Du ${dateFormat.format(data.start)} au ${dateFormat.format(data.start + weekMs - 86400000)}`
-      : '';
+    period.textContent = data?.start ? periodLabel(data.start) : '';
     detail.replaceChildren();
     const lines = error ? [error] : !data ? ['Chargement des données Odissé…'] : [
       region.selectedOptions[0]?.textContent || 'Région non déterminée',
@@ -183,7 +190,8 @@ export function initHealthMap(initialCenter) {
     ];
     lines.forEach((line, index) => {
       if (!line) return;
-      const node = document.createElement(index === 0 && data && !error ? 'h3' : 'p');
+      const node = document.createElement('p');
+      if (index === 0 && data && !error) node.className = 'health-scope';
       if (index === 2 && value !== undefined) node.className = 'health-value';
       node.textContent = line;
       detail.append(node);
@@ -260,6 +268,43 @@ export function initHealthMap(initialCenter) {
     }
   }
 
+  function renderIncidence() {
+    incidence.hidden = selected === 'bronchiolitis';
+    if (incidence.hidden) return;
+    incidenceDetail.replaceChildren();
+    if (!incidenceReport) {
+      incidenceDetail.textContent = incidenceFailed
+        ? 'Bulletin Sentinelles temporairement indisponible.'
+        : 'Chargement du bulletin Sentinelles…';
+      return;
+    }
+    bulletin.href = incidenceReport.source;
+    const period = document.createElement('p');
+    period.className = 'health-period';
+    period.textContent = periodLabel(incidenceReport.start);
+    incidenceDetail.append(period);
+
+    const estimate = incidenceReport.rates[selected];
+    if (!estimate) {
+      const message = document.createElement('p');
+      message.textContent = 'Estimation non communiquée pour cette semaine.';
+      incidenceDetail.append(message);
+      return;
+    }
+    const reading = document.createElement('p');
+    const value = document.createElement('strong');
+    value.className = 'health-value';
+    value.textContent = number.format(estimate.value);
+    reading.append(value, ' cas pour 100 000 habitants');
+    incidenceDetail.append(reading);
+    const context = document.createElement('p');
+    context.className = 'health-period';
+    context.textContent = estimate.interval
+      ? `Estimation provisoire · IC à 95 % de ${estimate.interval.map(number.format).join(' à ')}`
+      : 'Estimation provisoire';
+    incidenceDetail.append(context);
+  }
+
   function selectIndicator(key) {
     selected = key;
     const indicator = diseases[key];
@@ -273,6 +318,17 @@ export function initHealthMap(initialCenter) {
         if (selected === key) render();
       });
     }
+    if (key !== 'bronchiolitis' && !incidenceReport && !incidenceRequest) {
+      incidenceFailed = false;
+      incidenceRequest = fetchIncidence()
+        .then(report => { incidenceReport = report; })
+        .catch(() => { incidenceFailed = true; })
+        .finally(() => {
+          incidenceRequest = undefined;
+          renderIncidence();
+        });
+    }
+    renderIncidence();
     render();
   }
 

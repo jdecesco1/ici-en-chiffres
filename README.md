@@ -9,6 +9,7 @@ From this directory, run `python3 -m http.server 8765 --bind 127.0.0.1 --directo
 ## Sources
 
 - [Santé publique France · Odissé](https://odisse.santepubliquefrance.fr/bulletin-ira/milieu-hospitalier/) provides weekly regional emergency visit indicators. Flu and suspected COVID-19 cover all ages. Bronchiolitis covers infants under one year. Percentages use emergency visits with a coded diagnosis as the denominator. The app compares the latest reporting week with the preceding week and labels missing observations as « Non communiqué ».
+- [Réseau Sentinelles, IPLESP (Inserm/Sorbonne Université)](https://www.sentiweb.fr/) provides the weekly mainland-France estimates of flu and COVID-19 cases seen by GPs, per 100,000 residents. The site reads the national bulletin RSS feed and links to the bulletin for the displayed week.
 - [Santé publique France · Bulletins](https://www.santepubliquefrance.fr/grippe/donnees) provides official epidemic phases.
 - [Contours administratifs](https://www.data.gouv.fr/datasets/contours-administratifs) provides the regional boundaries, using the 2026 edition at 1 km generalization. The browser matches GPS coordinates to these outlines for the epidemic map.
 - [IGN Géoplateforme](https://www.data.gouv.fr/dataservices/api-geoplateforme-geocodage) resolves manually entered towns and addresses.

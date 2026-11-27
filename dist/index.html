@@ -78,13 +78,25 @@
           <span class="health-no-data">Non communiqué</span>
         </div>
       </div>
-      <div class="health-panel">
-        <p id="health-period"></p>
-        <div id="health-detail" role="status">Chargement des données Odissé…</div>
-        <div class="health-links">
-          <a id="health-source" href="https://odisse.santepubliquefrance.fr/bulletin-ira/milieu-hospitalier/">Données Odissé</a>
-          <a href="https://www.santepubliquefrance.fr/grippe/donnees">Bulletins officiels et phases épidémiques</a>
-        </div>
+      <div class="health-metrics">
+        <section class="health-panel" aria-labelledby="health-emergency-title">
+          <h3 id="health-emergency-title">Passages aux urgences</h3>
+          <p id="health-period" class="health-period"></p>
+          <div id="health-detail" role="status">Chargement des données Odissé…</div>
+          <div class="health-links">
+            <a id="health-source" href="https://odisse.santepubliquefrance.fr/bulletin-ira/milieu-hospitalier/">Données Odissé</a>
+            <a href="https://www.santepubliquefrance.fr/grippe/donnees">Bulletins officiels et phases épidémiques</a>
+          </div>
+        </section>
+        <section id="health-incidence" class="health-panel" aria-labelledby="health-incidence-title" hidden>
+          <h3 id="health-incidence-title">Incidence en médecine générale</h3>
+          <p class="health-scope">France hexagonale · tous âges</p>
+          <div id="incidence-detail" role="status"></div>
+          <div class="health-links">
+            <a id="incidence-bulletin" href="https://www.sentiweb.fr/france/fr/">Bulletin hebdomadaire</a>
+            <a href="https://www.sentiweb.fr/">Réseau Sentinelles, IPLESP (Inserm/Sorbonne Université)</a>
+          </div>
+        </section>
       </div>
     </div>
     <section class="health-trends" aria-labelledby="health-trends-title">
