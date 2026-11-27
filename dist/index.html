@@ -5,17 +5,41 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
 <meta name="description" content="Explorez les données locales sur les épidémies respiratoires, les pollens, les violences physiques et les accidents routiers.">
-<title>Ici en chiffres · Indicateurs locaux</title>
+<title>Ma commune en chiffres · Indicateurs locaux</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="wrap masthead"><div class="brand"><span aria-hidden="true">◎</span> Ici en chiffres</div><a href="#sources">Sources officielles</a></div></header>
+<header>
+  <div class="wrap masthead">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span> Ma commune en chiffres</a>
+    <a href="#sources">Sources officielles</a>
+  </div>
+</header>
 <main class="wrap">
   <section class="intro">
-    <h1>Les données publiques autour de vous</h1>
+    <div class="intro-copy">
+      <h1>Ma commune <em>en chiffres</em></h1>
+      <p>Explorez les données publiques autour de votre commune.</p>
+    </div>
+    <div class="location-panel">
+      <label for="query">Choisir un lieu</label>
+      <div class="location-actions">
+        <form id="search">
+          <input id="query" type="search" required minlength="3" maxlength="160" placeholder="Commune ou adresse" autocomplete="off">
+          <button type="submit">Rechercher</button>
+        </form>
+        <button type="button" id="gps">Utiliser ma position</button>
+      </div>
+      <small>Lorsque vous utilisez le GPS, l’API Découpage administratif reçoit votre position pour identifier votre commune.</small>
+      <p id="location-status" role="status">Lieu sélectionné · Paris</p>
+      <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
+    </div>
+  </section>
+  <nav class="indicators" aria-label="Indicateurs">
+    <h2>Indicateurs</h2>
     <div class="indicator-picker" role="group" aria-label="Choisir un indicateur">
       <button type="button" data-indicator="flu" aria-pressed="true">Grippe</button>
       <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
@@ -25,18 +49,8 @@
       <button type="button" data-indicator="accidents" aria-pressed="false">Accidents corporels</button>
       <button type="button" data-indicator="accidents-live" aria-pressed="false">Accidents en cours</button>
     </div>
-    <div class="location-actions">
-      <button type="button" id="gps">Utiliser ma position</button>
-      <form id="search">
-        <label class="sr-only" for="query">Commune ou adresse en France</label>
-        <input id="query" type="search" required minlength="3" maxlength="160" placeholder="Commune ou adresse" autocomplete="off">
-        <button type="submit">Rechercher</button>
-      </form>
-    </div>
-    <small>Lorsque vous utilisez le GPS, l’API Découpage administratif reçoit votre position pour identifier votre commune.</small>
-    <p id="location-status" role="status"></p>
-    <ul id="suggestions" aria-label="Adresses proposées" hidden></ul>
-  </section>
+  </nav>
+  <p id="map-instructions" class="sr-only">Utilisez les boutons + et − ou les touches + et − pour zoomer. Après avoir zoomé, faites glisser la carte ou utilisez les touches fléchées pour la déplacer. Sur écran tactile, activez « Déplacer la carte » pour utiliser les gestes.</p>
   <section id="pollens" aria-labelledby="pollens-title" hidden>
     <h2 id="pollens-title">Pollens</h2>
     <p id="pollen-status" role="status">Chargement des prévisions…</p>
@@ -50,7 +64,15 @@
     </div>
     <div class="health-layout">
       <div class="health-visual">
-        <svg id="health-map" viewBox="0 0 440 400" aria-hidden="true"></svg>
+        <div class="map-window">
+          <svg id="health-map" viewBox="0 0 440 400" aria-label="Carte des régions" aria-describedby="map-instructions" role="group" tabindex="0"></svg>
+          <div class="map-controls" role="group" aria-label="Navigation sur la carte">
+            <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+            <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>
+            <button type="button" aria-label="Réinitialiser la carte" title="Réinitialiser la carte" aria-disabled="true">↺</button>
+            <button type="button" class="map-touch-toggle" aria-pressed="false" hidden>Déplacer la carte</button>
+          </div>
+        </div>
         <div id="health-legend" class="health-legend" hidden>
           <span>0 %</span><span class="health-scale"></span><span id="health-scale-max"></span>
           <span class="health-no-data">Non communiqué</span>
@@ -79,7 +101,15 @@
     </div>
     <div class="health-layout">
       <div class="health-visual">
-        <svg id="violences-map" viewBox="0 0 440 400" aria-hidden="true"></svg>
+        <div class="map-window">
+          <svg id="violences-map" viewBox="0 0 440 400" aria-label="Carte des départements" aria-describedby="map-instructions" role="group" tabindex="0"></svg>
+          <div class="map-controls" role="group" aria-label="Navigation sur la carte">
+            <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+            <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>
+            <button type="button" aria-label="Réinitialiser la carte" title="Réinitialiser la carte" aria-disabled="true">↺</button>
+            <button type="button" class="map-touch-toggle" aria-pressed="false" hidden>Déplacer la carte</button>
+          </div>
+        </div>
         <div id="violences-legend" class="health-legend" hidden>
           <span>0</span><span class="health-scale"></span><span id="violences-max"></span>
           <span class="health-no-data">Non communiqué</span>
@@ -111,12 +141,23 @@
       <label id="road-fatal-label"><input type="checkbox" id="road-fatal"> Accidents mortels uniquement</label>
       <button type="button" id="road-refresh" hidden>Actualiser</button>
     </div>
-    <div class="road-map-frame">
-      <svg id="road-map" viewBox="0 0 640 400" aria-label="Carte des accidents à proximité"><g></g><g></g></svg>
-      <a href="https://cartes.gouv.fr/">Fond de carte © IGN</a>
+    <div class="health-layout">
+      <div class="road-map-frame map-window">
+        <svg id="road-map" viewBox="0 0 640 400" aria-label="Carte des accidents à proximité" aria-describedby="map-instructions" role="group" tabindex="0"><g></g><g></g></svg>
+        <div class="map-controls" role="group" aria-label="Navigation sur la carte">
+          <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+          <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>
+          <button type="button" aria-label="Réinitialiser la carte" title="Réinitialiser la carte" aria-disabled="true">↺</button>
+          <button type="button" class="map-touch-toggle" aria-pressed="false" hidden>Déplacer la carte</button>
+        </div>
+        <a class="map-attribution" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      </div>
+      <div class="health-panel road-panel">
+        <p id="road-status" role="status">Chargement des données…</p>
+        <p class="road-map-hint">Sélectionnez un point sur la carte pour voir le détail d’un accident.</p>
+        <div id="road-detail" role="status"></div>
+      </div>
     </div>
-    <p id="road-status" role="status">Chargement des données…</p>
-    <div id="road-detail" role="status"></div>
     <ul id="road-events" aria-label="Accidents par ordre de distance"></ul>
     <button type="button" id="road-more" hidden>Afficher plus d’accidents</button>
     <section id="road-history" class="health-trends" aria-labelledby="road-history-title" hidden>

@@ -1,5 +1,5 @@
-const version = 'a-deux-pas-shell-v11';
-const assets = ['./', './style.css', './app.mjs', './runtime.mjs', './health.mjs', './pollen.mjs', './violences.mjs', './road.mjs', './regions.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const version = 'a-deux-pas-shell-v12';
+const assets = ['./', './style.css', './app.mjs', './runtime.mjs', './health.mjs', './pollen.mjs', './violences.mjs', './road.mjs', './map.mjs', './regions.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const shellUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {

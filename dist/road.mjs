@@ -1,3 +1,4 @@
+import {initMapNavigation} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 import {shape} from './health.mjs';
 import {departmentCode} from './violences.mjs';
@@ -73,65 +74,76 @@ function cellsAround(place, radius) {
   return keys;
 }
 
-function mapView(svg, place, radius, points, focusPoint) {
+function mapView(svg, place, radius, points, view, selected, focusPoint) {
   const width = 640;
   const height = 400;
   const span = Math.PI * 2 * 6371 * Math.cos(rad(place.lat));
-  const zoom = Math.max(0, Math.min(18, Math.round(Math.log2(span * 160 / (256 * radius)))));
-  const size = 256 * 2 ** zoom;
-  const scale = 160 * span / (size * radius);
+  const pixelsPerWorld = 160 * span / radius * view.zoom;
+  const zoom = Math.max(0, Math.min(18, Math.round(Math.log2(pixelsPerWorld / 256))));
+  const limit = 2 ** zoom;
+  const size = 256 * limit;
+  const scale = pixelsPerWorld / size;
   const project = ({lat, lon}) => ({
     x: (lon + 180) / 360 * size,
     y: (1 - Math.asinh(Math.tan(rad(Math.max(-85, Math.min(85, lat))))) / Math.PI) * size / 2
   });
   const center = project(place);
-  const left = center.x - width / (2 * scale);
-  const top = center.y - height / (2 * scale);
-  const tileKey = [place.lat, place.lon, radius].join('/');
+  const centerX = (width / 2 - view.x) * view.zoom;
+  const centerY = (height / 2 - view.y) * view.zoom;
+  const left = center.x - centerX / scale;
+  const top = center.y - centerY / scale;
   const tiles = svg.firstElementChild;
-  if (tiles.dataset.key !== tileKey) {
-    tiles.dataset.key = tileKey;
-    tiles.replaceChildren();
-    const limit = 2 ** zoom;
-    for (let x = Math.floor(left / 256); x * 256 < left + width / scale; x++) {
-      for (let y = Math.max(0, Math.floor(top / 256)); y < limit && y * 256 < top + height / scale; y++) {
-        const url = new URL('https://data.geopf.fr/wmts');
-        url.search = new URLSearchParams({
-          SERVICE: 'WMTS', VERSION: '1.0.0', REQUEST: 'GetTile', LAYER: 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2',
-          STYLE: 'normal', FORMAT: 'image/png', TILEMATRIXSET: 'PM', TILEMATRIX: zoom, TILEROW: y,
-          TILECOL: (x % limit + limit) % limit
-        });
-        tiles.append(shape('image', {href: url.href, x: (x * 256 - left) * scale, y: (y * 256 - top) * scale,
-          width: 256 * scale + .2, height: 256 * scale + .2}));
+  const previousTiles = new Map([...tiles.children].map(tile => [tile.dataset.key, tile]));
+  for (let x = Math.floor(left / 256); x * 256 < left + width / scale; x++) {
+    for (let y = Math.max(0, Math.floor(top / 256)); y < limit && y * 256 < top + height / scale; y++) {
+      const key = `${zoom}/${x}/${y}`;
+      let tile = previousTiles.get(key);
+      previousTiles.delete(key);
+      if (!tile) {
+        const column = (x % limit + limit) % limit;
+        tile = shape('image', {href: `https://tile.openstreetmap.org/${zoom}/${column}/${y}.png`});
+        tile.dataset.key = key;
+        tiles.append(tile);
       }
+      tile.setAttribute('x', (x * 256 - left) * scale);
+      tile.setAttribute('y', (y * 256 - top) * scale);
+      tile.setAttribute('width', 256 * scale + .2);
+      tile.setAttribute('height', 256 * scale + .2);
     }
   }
+  for (const tile of previousTiles.values()) tile.remove();
+
   const plot = svg.lastElementChild;
-  plot.replaceChildren(shape('circle', {cx: width / 2, cy: height / 2, r: 160, class: 'road-perimeter'}));
   const groups = new Map();
   for (const point of points) {
     const {x, y} = project(point);
     const dx = ((x - center.x + size * 1.5) % size) - size / 2;
-    const cx = width / 2 + dx * scale;
+    const cx = centerX + dx * scale;
     const cy = (y - top) * scale;
-    const key = points.length > 150 ? `${Math.floor(cx / 14)}/${Math.floor(cy / 14)}` : groups.size;
+    if (cx < 0 || cx > width || cy < 0 || cy > height) continue;
+    const key = points.length > 150 && point !== selected ? `${Math.floor(cx / 14)}/${Math.floor(cy / 14)}` : point;
     const group = groups.get(key);
     if (group) group.count++;
     else groups.set(key, {cx, cy, point, count: 1});
   }
+  const markers = document.createDocumentFragment();
   for (const {cx, cy, point, count} of [...groups.values()].reverse()) {
     const marker = shape('g', {'aria-hidden': 'true'});
-    marker.append(shape('circle', {cx, cy, r: count > 1 ? Math.min(12, 6 + Math.log2(count)) : 5,
-      class: point.fatal ? 'road-dot fatal' : 'road-dot'}));
+    const title = shape('title', {});
+    title.textContent = count > 1 ? `${count} accidents` : point.title;
+    const dot = shape('circle', {cx, cy, r: count > 1 ? Math.min(12, 6 + Math.log2(count)) : point === selected ? 7 : 5,
+      class: 'road-dot' + (point.fatal ? ' fatal' : '') + (point === selected ? ' selected' : '')});
+    marker.append(title, dot);
     if (count > 1) {
       const label = shape('text', {x: cx, y: cy + 3, 'text-anchor': 'middle', class: 'road-cluster-label'});
       label.textContent = count;
       marker.append(label);
     }
-    marker.onclick = () => focusPoint(point, count);
-    plot.append(marker);
+    marker.onclick = () => focusPoint(point, count, [cx / width, cy / height]);
+    markers.append(marker);
   }
-  plot.append(shape('circle', {cx: width / 2, cy: height / 2, r: 5, class: 'road-center'}));
+  plot.replaceChildren(shape('circle', {cx: centerX, cy: centerY, r: 160 * view.zoom, class: 'road-perimeter'}),
+    markers, shape('circle', {cx: centerX, cy: centerY, r: 5, class: 'road-center'}));
 }
 
 export function initRoad() {
@@ -156,11 +168,43 @@ export function initRoad() {
   let controller;
   let rows = [];
   let shown = 20;
+  let selected;
+  let view = {x: 0, y: 0, zoom: 1};
+  const svg = byId('road-map');
+  const navigation = initMapNavigation(svg, nextView => {
+    view = nextView;
+    drawMap();
+  });
+
+  function drawMap() {
+    if (place) mapView(svg, place.position, Number(radius.value), rows, view, selected, selectAccident);
+  }
+
+  function selectAccident(point, count = 1, anchor) {
+    selected = point;
+    detail.replaceChildren(el('strong', point.title), el('p', point.subtitle));
+    if (count > 1) {
+      detail.prepend(el('p', `${count} accidents regroupés · le plus proche est affiché`));
+      navigation.zoomBy(2, anchor, [.5, .5]);
+    } else {
+      drawMap();
+    }
+    for (const button of list.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(rows[Number(button.dataset.row)] === point));
+    }
+  }
 
   function appendRows() {
-    const items = rows.slice(list.childElementCount, shown).map(point => {
+    const offset = list.childElementCount;
+    const items = rows.slice(offset, shown).map((point, index) => {
       const item = el('li');
-      item.append(el('strong', point.title), el('span', point.subtitle));
+      const button = el('button');
+      button.type = 'button';
+      button.dataset.row = offset + index;
+      button.setAttribute('aria-pressed', String(point === selected));
+      button.append(el('strong', point.title), el('span', point.subtitle));
+      button.onclick = () => selectAccident(point);
+      item.append(button);
       return item;
     });
     list.append(...items);
@@ -191,10 +235,7 @@ export function initRoad() {
     shown = 20;
     list.replaceChildren();
     appendRows();
-    mapView(byId('road-map'), place.position, km, rows, (point, count) => {
-      detail.replaceChildren(el('strong', point.title), el('p', point.subtitle));
-      if (count > 1) detail.prepend(el('p', `${count} accidents regroupés · le plus proche est affiché`));
-    });
+    drawMap();
   }
 
   function renderHistory() {
@@ -225,7 +266,7 @@ export function initRoad() {
     target.append(bars);
   }
 
-  async function load(force = false) {
+  async function load(force = false, resetView = false) {
     if (!mode) return;
     controller?.abort();
     controller = new AbortController();
@@ -234,12 +275,12 @@ export function initRoad() {
     status.textContent = 'Chargement des données…';
     detail.textContent = '';
     rows = [];
+    selected = undefined;
     list.replaceChildren();
     more.hidden = true;
-    if (current === 'accidents') {
-      mapView(byId('road-map'), place.position, Number(radius.value), [], () => {});
-      history.hidden = true;
-    }
+    if (resetView) navigation.reset();
+    else drawMap();
+    if (current === 'accidents') history.hidden = true;
     try {
       if (current === 'accidents-live') {
         if (force || !live || Date.now() - liveReadAt > 60000) {
@@ -268,12 +309,12 @@ export function initRoad() {
     } catch {
       if (!signal.aborted) {
         status.textContent = current === 'accidents-live' ? 'Flux Bison Futé temporairement indisponible.' : 'Données historiques temporairement indisponibles.';
-        mapView(byId('road-map'), place.position, Number(radius.value), [], () => {});
+        drawMap();
       }
     }
   }
 
-  radius.onchange = () => load();
+  radius.onchange = () => load(false, true);
   fatal.onchange = () => load();
   refresh.onclick = () => load(true);
   more.onclick = () => { shown += 20; appendRows(); };
@@ -304,8 +345,7 @@ export function initRoad() {
     byId('road-annual-source').hidden = isLive;
     history.hidden = true;
     refresh.hidden = !isLive;
-    mapView(byId('road-map'), place.position, Number(radius.value), [], () => {});
+    load(false, true);
     if (isLive) timer = setInterval(() => { if (!document.hidden) load(true); }, 300000);
-    load();
   }};
 }

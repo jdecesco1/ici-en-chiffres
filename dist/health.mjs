@@ -1,3 +1,4 @@
+import {initMapNavigation} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 
 const origin = 'https://odisse.santepubliquefrance.fr';
@@ -140,6 +141,7 @@ export function initHealthMap(initialCenter) {
   const byId = id => document.getElementById(id);
   const region = byId('health-region');
   const svg = byId('health-map');
+  initMapNavigation(svg);
   const detail = byId('health-detail');
   const period = byId('health-period');
   const legend = byId('health-legend');
@@ -164,6 +166,7 @@ export function initHealthMap(initialCenter) {
     for (const [key, path] of paths) {
       path.setAttribute('fill', color(data?.values.get(key), ceiling));
       path.classList.toggle('selected', key === code);
+      if (key === code) path.parentElement.append(path);
     }
     period.textContent = data?.start
       ? `Du ${dateFormat.format(data.start)} au ${dateFormat.format(data.start + weekMs - 86400000)}`

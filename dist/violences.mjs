@@ -1,3 +1,4 @@
+import {initMapNavigation} from './map.mjs';
 import {color, fit, polygons, shape} from './health.mjs';
 
 const overseas = {'971': 'Guadeloupe', '972': 'Martinique', '973': 'Guyane', '974': 'La Réunion', '976': 'Mayotte'};
@@ -24,6 +25,7 @@ export function departmentCode(code) {
 export function initViolences() {
   const byId = id => document.getElementById(id);
   const map = byId('violences-map');
+  initMapNavigation(map);
   const select = byId('violences-department');
   const detail = byId('violences-detail');
   const local = byId('violences-commune');
@@ -46,6 +48,7 @@ export function initViolences() {
     for (const [key, path] of paths) {
       path.setAttribute('fill', color(values[key]?.[year]?.[1] ?? undefined, ceiling));
       path.classList.toggle('selected', key === code);
+      if (key === code) path.parentElement.append(path);
     }
     detail.replaceChildren(text('h3', code ? select.selectedOptions[0].textContent : 'Choisissez un département'),
       text('p', `Année ${year} · Édition ${edition}`));

@@ -1,6 +1,6 @@
-# Ici en chiffres
+# Ma commune en chiffres
 
-French-language web app for exploring weekly respiratory surveillance by region and pollen forecasts by commune.
+French-language web app for exploring regional respiratory surveillance, pollen forecasts by commune, physical violence statistics, and road accidents.
 
 ## Run locally
 
@@ -56,4 +56,4 @@ The following HTTPS paths are versioned independently of the UI. Clients can cac
 | `/data/v1/pollen/{department}.json` | INSEE commune code to commune name and days keyed by ISO date. Each day contains the reported level, label and dominant pollens. Atmo France and AASQA, ODbL. |
 | `/data/v1/road-accidents.json` | Source publication timestamp and geolocated accident records with available validity dates, road and public comment. Filter by validity and distance on the device. |
 
-Historical accident tiles and violence data are also served as static files. For a native release, publish their agreed schemas under versioned paths before older app releases begin depending on them. Address search, GPS-to-commune lookup and IGN tiles still use their current geographic services.
+Historical accident tiles and violence data are also served as static files. For a native release, publish their agreed schemas under versioned paths before older app releases begin depending on them. Address search and GPS-to-commune lookup use their current geographic services. Road maps use [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/).
