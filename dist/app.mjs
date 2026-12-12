@@ -1,4 +1,8 @@
-import {initInsee} from './insee.mjs';
+import {initBodacc} from './bodacc.mjs';
+import {initUrbanisme} from './urbanisme.mjs';
+import {initMarches} from './marches.mjs';
+import {communeIdentity, initInsee} from './insee.mjs';
+import {initProperty, initWater} from './local-data.mjs';
 import {initHealthMap} from './health.mjs';
 import {initPollen} from './pollen.mjs';
 import {initViolences} from './violences.mjs';
@@ -11,6 +15,13 @@ const suggestions = byId('suggestions');
 const health = initHealthMap({lat: 48.85, lon: 2.35});
 const showPollen = initPollen();
 const showInsee = initInsee();
+const showLocal = new Map([
+  ['eau-potable', initWater()],
+  ['immobilier', initProperty()],
+  ['bodacc', initBodacc()],
+  ['urbanisme', initUrbanisme()],
+  ['marches-publics', initMarches()]
+]);
 const showViolences = initViolences();
 const road = initRoad();
 const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
@@ -34,26 +45,34 @@ function selectIndicator(key) {
   for (const button of indicatorButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
   }
+  byId('other-indicators').open = byId('other-indicators').contains(
+    indicatorButtons.find(button => button.dataset.indicator === key));
+  for (const indicator of showLocal.keys()) byId(indicator).hidden = indicator !== key;
   byId('insee').hidden = !insee;
   byId('pollens').hidden = !pollen;
   byId('violences').hidden = !violence;
   byId('road').hidden = !traffic;
-  byId('epidemies').hidden = insee || pollen || violence || traffic;
+  byId('epidemies').hidden = insee || pollen || violence || traffic || showLocal.has(key);
   if (!traffic) road.stop();
-  if (insee) showInsee(place.commune);
+  if (showLocal.has(key)) showLocal.get(key)(communeIdentity(place.commune));
+  else if (insee) showInsee(place.commune);
   else if (pollen) refreshPollen();
   else if (violence) showViolences(place);
   else if (traffic) road.show(key, place);
   else health.selectIndicator(key);
 }
 
-const readIndicator = () => indicatorButtons.find(button => '#' + button.dataset.indicator === location.hash);
+const indicatorHash = key => key === 'violences' ? '#crimes-et-delits' : '#' + key;
+const readIndicator = () => {
+  const hash = location.hash === '#violences' ? '#crimes-et-delits' : location.hash;
+  return indicatorButtons.find(button => indicatorHash(button.dataset.indicator) === hash);
+};
 
 for (const button of indicatorButtons) {
   button.onclick = () => {
     if (button.getAttribute('aria-pressed') === 'true') return;
     const key = button.dataset.indicator;
-    history.replaceState(null, '', '#' + key);
+    history.replaceState(null, '', indicatorHash(key));
     selectIndicator(key);
   };
 }
@@ -61,10 +80,11 @@ window.addEventListener('hashchange', () => {
   const button = readIndicator();
   if (button) selectIndicator(button.dataset.indicator);
 });
-selectIndicator(readIndicator()?.dataset.indicator || 'flu');
+selectIndicator(readIndicator()?.dataset.indicator || 'bodacc');
 
 function setPlace(nextPlace) {
   place = nextPlace;
+  showLocal.get(selectedIndicator)?.(communeIdentity(place.commune));
   if (!byId('insee').hidden) showInsee(place.commune);
   if (!byId('pollens').hidden) refreshPollen();
   if (!byId('violences').hidden) showViolences(place);

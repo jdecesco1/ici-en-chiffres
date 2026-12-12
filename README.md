@@ -1,6 +1,6 @@
-# Ma commune en chiffres
+# GéoBODACC
 
-French-language web app for exploring regional respiratory surveillance, pollen forecasts by commune, physical violence statistics, and road accidents.
+French-language web app for exploring BODACC notices and planning permissions by commune. Additional local indicators are available under « Autres indicateurs ».
 
 ## Run locally
 
@@ -19,9 +19,9 @@ From this directory, run `python3 -m http.server 8765 --bind 127.0.0.1 --directo
 The application shell is cached. Current surveillance data and address search require connectivity.
 
 
-## Violences physiques hors cadre familial
+## Crimes et délits
 
-The initial release embeds the [SSMSI July 2026 open data edition](https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales). It contains annual victim counts and official rates per 1,000 inhabitants for 2021–2025. Department and commune data come from the respective official tables. Commune rows marked as unpublished are omitted. The map uses 2026 department outlines generalized to 1 km. A future SSMSI edition requires refreshing the bundled snapshot.
+The initial release embeds the [SSMSI July 2026 open data edition](https://www.data.gouv.fr/datasets/bases-statistiques-communale-departementale-et-regionale-de-la-delinquance-enregistree-par-la-police-et-la-gendarmerie-nationales). The tab shows the « Violences physiques hors cadre familial » indicator for 2021–2025, as recorded victims and official rates per 1,000 inhabitants. Department and commune data come from the respective official tables. Commune rows marked as unpublished are omitted. The map uses 2026 department outlines generalized to 1 km. A future SSMSI edition requires refreshing the bundled snapshot.
 
 ## Accidents routiers
 
@@ -64,3 +64,25 @@ Historical accident tiles and violence data are also served as static files. For
 The commune profile uses the [territorial comparator](https://www.insee.fr/fr/statistiques/2521169), [households census](https://www.insee.fr/fr/statistiques/9006073), and [employment census](https://www.insee.fr/fr/statistiques/9002680). The 2023 snapshot uses 2026 commune boundaries and is served as static data in both builds. Each size benchmark is the median of communes with a published value. The population rank counts only other communes with a strictly smaller published population. Growth and unemployment use the France-excluding-Mayotte reference, and standard of living and poverty use metropolitan France.
 
 To regenerate the snapshot, download the comparator CSV ZIP, the households complementary CSV ZIP, and the resident employment principal CSV ZIP from those source pages. Run `python3 scripts/import-insee.py comparateur_csv.zip DS_RP_MENAGES_COMP_2023_CSV_FR.zip DS_RP_EMPLOI_LR_PRINC_2023_CSV_FR.zip`.
+
+## Eau potable et prix de l’immobilier
+
+The drinking-water tab calls [Hub’Eau](https://www.data.gouv.fr/dataservices/hubeau-qualite-de-leau-potable) for the selected commune’s distribution networks and displays the latest published control for the chosen network. The property tab reads the latest [annual Cerema DV3F indicators](https://cerema.github.io/apifoncier/endpoints/indicateurs/) for single-house and single-apartment sales, with department figures from the same year. Both tabs fetch the source at use on the site and share only commune, department or network codes.
+
+## BODACC
+
+The [DILA BODACC API](https://www.bodacc.fr/pages/donnees-ouvertes-et-api/) supplies the newest commercial notices from the last 12 months. The selected commune is matched by its published name and either a postal code from API Géo or its department. The tab displays legal-entity names, notice categories, publication dates, the published judgment type and date, and registered office addresses when available. Each result links to the official notice. Registered offices matched to numbered addresses by the [Géoplateforme geocoder](https://adresse.data.gouv.fr/outils/api-doc/adresse) appear on an interactive OpenStreetMap map with links to the matching notices. Results are fetched on demand.
+
+The company search covers the last two years of notices across France or within the selected commune. It accepts a company name as published in the BODACC or an exact nine-digit SIREN, including grouped digits. The results can be filtered by notice category and display the matched legal entity's SIREN when published.
+
+Selecting a notice or its map button highlights and zooms to its mapped registered offices. The map reset button returns to the overview.
+
+## Urbanisme
+
+The [SDES DiDo API](https://www.statistiques.developpement-durable.gouv.fr/donnees-des-permis-de-construire-et-autres-autorisations-durbanisme) supplies the latest monthly Sitadel edition for housing, other premises, development permits and demolition permits. The tab uses the selected INSEE commune code, covers authorizations granted in the last two years, and filters by permit type and recorded status. The list shows declared opening and completion dates when published. Located property addresses appear on the interactive OpenStreetMap map.
+
+Each dossier expands to show its published project details, areas and cadastral references. It links to the official DiDo record filtered by its authorization number, type, commune and edition. The application links to published data and directs readers to the municipality for the complete file and plans.
+
+## Marchés publics
+
+The public works tab queries BOAMP tenders and DECP award data on demand for the previous 12 months. BOAMP notices must identify the commune in an execution-location field. The DECP filter uses the execution commune code or a postal code that can identify the commune. Awards use the works CPV division (45) and show the published amount and duration.

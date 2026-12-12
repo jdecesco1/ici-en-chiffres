@@ -67,7 +67,7 @@ function renderComparison(metric, name, value, reference) {
   return card;
 }
 
-function communeIdentity(commune) {
+export function communeIdentity(commune) {
   const code = commune?.code;
   if (/^751(?:0[1-9]|1\d|20)$/.test(code)) return {code: '75056', name: 'Paris'};
   if (/^6938[1-9]$/.test(code)) return {code: '69123', name: 'Lyon'};

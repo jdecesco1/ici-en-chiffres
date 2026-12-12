@@ -31,7 +31,6 @@ a{color:inherit;text-underline-offset:.22em}
 }
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(2.65rem,6.1vw,5.5rem);letter-spacing:-.075em;line-height:.98}
-h1 em{display:block;color:var(--green);font-style:normal}
 .intro-copy p{margin-top:.9rem;font-size:clamp(1rem,1.7vw,1.2rem);color:var(--muted)}
 .location-panel{padding:clamp(1rem,2vw,1.45rem);border:1px solid var(--line);border-radius:1rem;background:var(--card)}
 .location-panel>label{font-weight:750}
@@ -78,7 +77,7 @@ footer ul{padding-left:1.2rem}
 .map-controls .map-touch-toggle{min-height:2.4rem;font-size:.8rem;padding-inline:.55rem}
 .map-touch .map-controls{display:flex;flex-wrap:wrap;right:.55rem;top:.45rem}
 .map-touch #health-map,.map-touch #violences-map{margin-top:3.15rem}
-.map-touch #road-map{margin-top:3.15rem}
+.map-touch :is(#road-map,#bodacc-map,#urbanisme-map){margin-top:3.15rem}
 .health-legend{padding:.65rem .8rem;border-top:1px solid var(--line);display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.86rem}
 .health-legend[hidden]{display:none}
 .health-scale{width:clamp(2.5rem,10vw,5.5rem);height:.8rem;background:linear-gradient(90deg,#e5f7f3,#145b52);border:1px solid #92bcb4;border-radius:.2rem}
@@ -181,3 +180,60 @@ main>section:not(.intro)>h2{font-size:clamp(1.55rem,3vw,2.25rem);line-height:1.1
 .insee-sources details p{max-width:75ch;margin:.35rem 0 0}
 @media(max-width:48rem){.insee-counts,.insee-comparisons{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:34rem){.insee-counts,.insee-comparisons{grid-template-columns:1fr}}
+
+.local-indicator{margin-bottom:1.75rem;padding:clamp(.9rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:var(--card)}
+.local-indicator [hidden]{display:none}
+.local-place{font-weight:700;margin:.3rem 0 .75rem}
+.local-indicator .health-panel{max-width:46rem;margin-top:.75rem}
+.local-indicator [role=status]:empty,.local-place:empty{display:none}
+.property-price{font-weight:750;font-size:clamp(1.15rem,3vw,1.45rem);line-height:1.2}
+
+:is(#bodacc-list,#urbanisme-list,#marches-list){display:grid;gap:.45rem;list-style:none;padding:0;margin:.75rem 0}
+#bodacc-search{display:grid;gap:.4rem;max-width:38rem;margin:.9rem 0 1rem}
+#bodacc-search label{font-weight:650}
+#bodacc-search>div{display:flex;flex-wrap:wrap;gap:.45rem}
+#bodacc-search input{flex:1 1 14rem;min-width:0}
+.bodacc-search-scope{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.bodacc-search-scope select{max-width:100%}
+#bodacc-search-hint,#bodacc-search-error{font-size:.875rem;color:var(--muted)}
+#bodacc-clear{justify-self:start}
+:is(#bodacc-list,#urbanisme-list,#marches-list):empty{display:none}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;align-items:start;gap:.4rem .8rem;border:1px solid var(--line);border-radius:.65rem;padding:.65rem .8rem}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li div{min-width:0;overflow-wrap:anywhere}
+:is(#bodacc-list,#urbanisme-list,#marches-list) time,:is(#bodacc-list,#urbanisme-list,#marches-list) li p{font-size:.875rem;color:var(--muted)}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li a{font-size:.9rem;white-space:nowrap}
+.address-actions{display:grid;justify-items:start;gap:.45rem}
+.address-actions button{min-height:2.4rem;padding:.25rem .55rem;font-size:.875rem}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li.address-notice-selected{border-color:var(--green);background:#f2f7f2}
+.address-notice-status{margin-top:.35rem}
+:is(#bodacc-list,#urbanisme-list,#marches-list) dl{display:grid;gap:.4rem;margin:.45rem 0 0;font-size:.875rem}
+:is(#bodacc-list,#urbanisme-list,#marches-list) dt{font-weight:650}
+:is(#bodacc-list,#urbanisme-list,#marches-list) dd{margin:0}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li{scroll-margin-top:1rem}
+:is(#bodacc-list,#urbanisme-list,#marches-list) li:focus{outline:2px solid var(--green);outline-offset:1px}
+:is(#bodacc-map-section,#urbanisme-map-section){margin:.9rem 0 1rem}
+:is(#bodacc-map-status,#urbanisme-map-status),:is(#bodacc-map-hint,#urbanisme-map-hint){font-size:.875rem;color:var(--muted);margin:.3rem 0}
+.address-map-frame{max-width:48rem;border:1px solid var(--line);margin-block:.5rem}
+:is(#bodacc-map,#urbanisme-map){width:100%;height:auto;aspect-ratio:8/5}
+.address-marker{fill:#145b52;stroke:white;stroke-width:2;cursor:pointer}
+.address-marker:hover,.address-marker:focus-visible,.address-marker[aria-pressed=true]{fill:#963c1b;stroke:#fff;stroke-width:3}
+:is(#bodacc-map-detail,#urbanisme-map-detail){max-width:48rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:.65rem;font-size:.875rem}
+:is(#bodacc-map-detail,#urbanisme-map-detail) ul{margin:.35rem 0;padding-inline-start:1.25rem}
+@media(max-width:37rem){:is(#bodacc-list,#urbanisme-list,#marches-list) li{grid-template-columns:minmax(0,1fr)}.address-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .85rem}}
+
+.indicator-main button{min-width:8rem}
+#other-indicators{margin-top:.65rem}
+#other-indicators summary{width:fit-content;cursor:pointer;color:var(--muted);font-weight:650}
+#other-indicators .indicator-picker{margin-top:.5rem}
+#urbanisme-period:empty{display:none}
+.urbanisme-details{margin-top:.5rem;font-size:.875rem}
+.urbanisme-details summary{cursor:pointer;font-weight:650;color:var(--green)}
+.urbanisme-details dl{display:grid;grid-template-columns:fit-content(55%) minmax(0,1fr);gap:.2rem .65rem}
+.urbanisme-details dt{font-weight:650}
+.urbanisme-details a{display:block;width:fit-content;margin:.35rem 0}
+#urbanisme-list li .urbanisme-details a{white-space:normal}
+
+#marches-list li{grid-template-columns:9rem minmax(0,1fr)}
+#marches-list dl{grid-template-columns:fit-content(45%) minmax(0,1fr);gap:.15rem .65rem;margin-bottom:.45rem}
+#marches-list li a{white-space:normal}
+@media(max-width:37rem){#marches-list li{grid-template-columns:minmax(0,1fr)}}

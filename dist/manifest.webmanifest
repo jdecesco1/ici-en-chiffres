@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Ma commune en chiffres",
-  "short_name": "Ma commune",
+  "name": "GéoBODACC",
+  "short_name": "GéoBODACC",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

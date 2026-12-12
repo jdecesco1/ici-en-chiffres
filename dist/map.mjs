@@ -1,6 +1,40 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export function initMapNavigation(svg, draw) {
+export function mercator({lat, lon}) {
+  const radians = clamp(lat, -85, 85) * Math.PI / 180;
+  return {x: (lon + 180) / 360, y: (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2};
+}
+
+export function drawOsmTiles(tiles, {width, height, center, pixelsPerWorld, centerX, centerY}) {
+  const zoom = clamp(Math.round(Math.log2(pixelsPerWorld / 256)), 0, 18);
+  const limit = 2 ** zoom;
+  const size = 256 * limit;
+  const scale = pixelsPerWorld / size;
+  const left = center.x * size - centerX / scale;
+  const top = center.y * size - centerY / scale;
+  const previousTiles = new Map([...tiles.children].map(tile => [tile.dataset.key, tile]));
+  for (let x = Math.floor(left / 256); x * 256 < left + width / scale; x++) {
+    for (let y = Math.max(0, Math.floor(top / 256)); y < limit && y * 256 < top + height / scale; y++) {
+      const key = `${zoom}/${x}/${y}`;
+      let tile = previousTiles.get(key);
+      previousTiles.delete(key);
+      if (!tile) {
+        const column = (x % limit + limit) % limit;
+        tile = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        tile.setAttribute('href', `https://tile.openstreetmap.org/${zoom}/${column}/${y}.png`);
+        tile.dataset.key = key;
+        tiles.append(tile);
+      }
+      tile.setAttribute('x', (x * 256 - left) * scale);
+      tile.setAttribute('y', (y * 256 - top) * scale);
+      tile.setAttribute('width', 256 * scale + .2);
+      tile.setAttribute('height', 256 * scale + .2);
+    }
+  }
+  for (const tile of previousTiles.values()) tile.remove();
+}
+
+export function initMapNavigation(svg, draw, {isFocused = () => false, clearFocus} = {}) {
   const {width, height} = svg.viewBox.baseVal;
   const maxZoom = 8;
   const controls = svg.parentElement.querySelector('.map-controls');
@@ -16,7 +50,7 @@ export function initMapNavigation(svg, draw) {
     view = {x: clamp(x, 0, width - w), y: clamp(y, 0, height - h), zoom};
     zoomIn.setAttribute('aria-disabled', String(zoom === maxZoom));
     zoomOut.setAttribute('aria-disabled', String(zoom === 1));
-    resetButton.setAttribute('aria-disabled', String(zoom === 1));
+    resetButton.setAttribute('aria-disabled', String(zoom === 1 && !isFocused()));
     if (draw) draw(view);
     else svg.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
   }
@@ -29,6 +63,11 @@ export function initMapNavigation(svg, draw) {
 
   function reset() {
     update(0, 0, 1);
+  }
+
+  function resetOverview() {
+    clearFocus?.();
+    reset();
   }
 
   function point({clientX, clientY}) {
@@ -53,14 +92,14 @@ export function initMapNavigation(svg, draw) {
 
   zoomIn.onclick = () => { if (view.zoom < maxZoom) zoomBy(1.5); };
   zoomOut.onclick = () => { if (view.zoom > 1) zoomBy(1 / 1.5); };
-  resetButton.onclick = () => { if (view.zoom > 1) reset(); };
+  resetButton.onclick = () => { if (view.zoom > 1 || isFocused()) resetOverview(); };
   svg.addEventListener('keydown', event => {
     if (event.target !== svg) return;
     switch (event.key) {
       case '+':
       case '=': zoomBy(1.5); break;
       case '-': zoomBy(1 / 1.5); break;
-      case 'Home': reset(); break;
+      case 'Home': resetOverview(); break;
       case 'ArrowLeft': update(view.x - width / view.zoom / 8, view.y, view.zoom); break;
       case 'ArrowRight': update(view.x + width / view.zoom / 8, view.y, view.zoom); break;
       case 'ArrowUp': update(view.x, view.y - height / view.zoom / 8, view.zoom); break;
@@ -126,5 +165,5 @@ export function initMapNavigation(svg, draw) {
     };
   }
   if (!draw) reset();
-  return {reset, zoomBy};
+  return {reset, zoomBy, refresh: () => update(view.x, view.y, view.zoom)};
 }

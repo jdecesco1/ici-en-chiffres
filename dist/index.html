@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102f2a">
-<meta name="description" content="Explorez les données locales sur les épidémies respiratoires, les pollens, les violences physiques et les accidents routiers.">
-<title>Ma commune en chiffres · Indicateurs locaux</title>
+<meta name="description" content="Annonces BODACC, urbanisme et marchés publics par commune.">
+<title>GéoBODACC · Annonces BODACC, urbanisme et marchés publics</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -14,15 +14,15 @@
 <body>
 <header>
   <div class="wrap masthead">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span> Ma commune en chiffres</a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span> GéoBODACC</a>
     <a href="#sources">Sources officielles</a>
   </div>
 </header>
 <main class="wrap">
   <section class="intro">
     <div class="intro-copy">
-      <h1>Ma commune <em>en chiffres</em></h1>
-      <p>Explorez les données publiques autour de votre commune.</p>
+      <h1>GéoBODACC</h1>
+      <p>Annonces BODACC, urbanisme et marchés publics par commune.</p>
     </div>
     <div class="location-panel">
       <label for="query">Choisir un lieu</label>
@@ -39,17 +39,26 @@
     </div>
   </section>
   <nav class="indicators" aria-label="Indicateurs">
-    <h2>Indicateurs</h2>
-    <div class="indicator-picker" role="group" aria-label="Choisir un indicateur">
-      <button type="button" data-indicator="insee" aria-pressed="false">Chiffres Insee</button>
-      <button type="button" data-indicator="flu" aria-pressed="true">Grippe</button>
-      <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
-      <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
-      <button type="button" data-indicator="pollens" aria-pressed="false">Pollens</button>
-      <button type="button" data-indicator="violences" aria-pressed="false">Violences physiques</button>
-      <button type="button" data-indicator="accidents" aria-pressed="false">Accidents corporels</button>
-      <button type="button" data-indicator="accidents-live" aria-pressed="false">Accidents en cours</button>
+    <div class="indicator-picker indicator-main" role="group" aria-label="Choisir un indicateur principal">
+      <button type="button" data-indicator="bodacc" aria-pressed="true">BODACC</button>
+      <button type="button" data-indicator="urbanisme" aria-pressed="false">Urbanisme</button>
+      <button type="button" data-indicator="marches-publics" aria-pressed="false">Marchés publics</button>
     </div>
+    <details id="other-indicators">
+      <summary>Autres indicateurs</summary>
+      <div class="indicator-picker" role="group" aria-label="Choisir un autre indicateur">
+        <button type="button" data-indicator="insee" aria-pressed="false">Chiffres Insee</button>
+        <button type="button" data-indicator="eau-potable" aria-pressed="false">Eau potable</button>
+        <button type="button" data-indicator="immobilier" aria-pressed="false">Prix de l’immobilier</button>
+        <button type="button" data-indicator="flu" aria-pressed="false">Grippe</button>
+        <button type="button" data-indicator="bronchiolitis" aria-pressed="false">Bronchiolite</button>
+        <button type="button" data-indicator="covid" aria-pressed="false">COVID-19</button>
+        <button type="button" data-indicator="pollens" aria-pressed="false">Pollens</button>
+        <button type="button" data-indicator="violences" aria-pressed="false">Crimes et délits</button>
+        <button type="button" data-indicator="accidents" aria-pressed="false">Accidents corporels</button>
+        <button type="button" data-indicator="accidents-live" aria-pressed="false">Accidents en cours</button>
+      </div>
+    </details>
   </nav>
   <p id="map-instructions" class="sr-only">Utilisez les boutons + et − ou les touches + et − pour zoomer. Après avoir zoomé, faites glisser la carte ou utilisez les touches fléchées pour la déplacer. Sur écran tactile, activez « Déplacer la carte » pour utiliser les gestes.</p>
   <section id="insee" aria-labelledby="insee-title" hidden>
@@ -72,6 +81,162 @@
         <p>Les médianes sont calculées sur les communes couvertes pour chaque indicateur. La position de la population indique la part des autres communes couvertes qui ont moins d’habitants.</p>
         <p>Les taux de croissance et de chômage sont comparés à la France hors Mayotte. Le niveau de vie et la pauvreté sont comparés à la France métropolitaine.</p>
       </details>
+    </div>
+  </section>
+  <section class="local-indicator" id="eau-potable" aria-labelledby="water-title" hidden>
+    <h2 id="water-title">Eau potable</h2>
+    <p id="water-place" class="local-place"></p>
+    <div id="water-controls" class="health-controls" hidden>
+      <label>Réseau de distribution
+        <select id="water-network"></select>
+      </label>
+    </div>
+    <p id="water-status" role="status"></p>
+    <div id="water-result" class="health-panel" aria-live="polite" hidden></div>
+    <div class="insee-sources">
+      <p>La conclusion porte sur le prélèvement affiché et les paramètres qui y ont été mesurés. La source est mise à jour chaque mois.</p>
+      <a href="https://www.data.gouv.fr/dataservices/hubeau-qualite-de-leau-potable">Source · Contrôle sanitaire de l’eau distribuée, Hub’Eau</a>
+    </div>
+  </section>
+  <section class="local-indicator" id="immobilier" aria-labelledby="property-title" hidden>
+    <h2 id="property-title">Prix de l’immobilier</h2>
+    <p id="property-place" class="local-place"></p>
+    <p id="property-status" role="status"></p>
+    <div id="property-prices" class="insee-comparisons" aria-live="polite" hidden></div>
+    <div class="insee-sources">
+      <p>Prix médians au m² des transactions portant sur un seul logement dans les catégories du Cerema, et nombre de ventes prises en compte.</p>
+      <a href="https://doc-datafoncier.cerema.fr/doc/guide/dv3f/volume-et-prix">Source · Cerema, indicateurs de prix et de volumes DV3F</a>
+    </div>
+  </section>
+  <section class="local-indicator" id="bodacc" aria-labelledby="bodacc-title" hidden>
+    <h2 id="bodacc-title">Annonces BODACC</h2>
+    <form id="bodacc-search" role="search" aria-label="Recherche BODACC par entreprise">
+      <label for="bodacc-company">Nom de l’entreprise ou numéro SIREN</label>
+      <div>
+        <input id="bodacc-company" name="entreprise" type="search" maxlength="120" required
+          placeholder="Ex. Électricité de France" aria-describedby="bodacc-search-hint">
+        <button type="submit">Rechercher</button>
+      </div>
+      <label class="bodacc-search-scope" for="bodacc-search-scope">Zone de recherche
+        <select id="bodacc-search-scope" name="zone">
+          <option value="france">France entière</option>
+          <option value="commune" disabled>Commune sélectionnée</option>
+        </select>
+      </label>
+      <p id="bodacc-search-hint">Avis publiés au cours des 2 dernières années.</p>
+      <p id="bodacc-search-error" role="status"></p>
+      <button id="bodacc-clear" type="button" hidden>Revenir aux avis de la commune</button>
+    </form>
+    <p id="bodacc-place" class="local-place"></p>
+    <p id="bodacc-local-scope">Derniers avis commerciaux concernant des personnes morales, publiés au cours des 12 derniers mois.</p>
+    <div class="health-controls">
+      <label>Type d’avis
+        <select id="bodacc-kind">
+          <option value="">Toutes les catégories</option>
+          <option value="creation">Créations</option>
+          <option value="immatriculation">Immatriculations</option>
+          <option value="modification">Modifications</option>
+          <option value="radiation">Radiations</option>
+          <option value="vente">Ventes et cessions</option>
+          <option value="collective">Procédures collectives</option>
+          <option value="conciliation">Procédures de conciliation</option>
+          <option value="dpc">Dépôts des comptes</option>
+        </select>
+      </label>
+    </div>
+    <p id="bodacc-status" role="status"></p>
+    <section id="bodacc-map-section" aria-labelledby="bodacc-map-title" hidden>
+      <h3 id="bodacc-map-title">Carte des sièges sociaux</h3>
+      <p id="bodacc-map-status" role="status"></p>
+      <div class="map-window address-map-frame" hidden>
+        <svg id="bodacc-map" viewBox="0 0 640 400" aria-label="Carte interactive des sièges sociaux" aria-describedby="map-instructions" role="group" tabindex="0"><g aria-hidden="true"></g><g></g></svg>
+        <div class="map-controls" role="group" aria-label="Navigation sur la carte">
+          <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+          <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>
+          <button type="button" aria-label="Réinitialiser la carte" title="Réinitialiser la carte" aria-disabled="true">↺</button>
+          <button type="button" class="map-touch-toggle" aria-pressed="false" hidden>Déplacer la carte</button>
+        </div>
+        <a class="map-attribution" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      </div>
+      <p id="bodacc-map-hint" hidden>Sélectionnez un point pour retrouver les avis liés à cette adresse.</p>
+      <div id="bodacc-map-detail" hidden></div>
+    </section>
+    <ul id="bodacc-list" aria-label="Annonces commerciales"></ul>
+    <button id="bodacc-more" type="button" hidden>Afficher plus d’avis</button>
+    <div class="insee-sources">
+      <p id="bodacc-local-source">Le rapprochement utilise le nom de la ville publié dans l’avis, avec le code postal ou le département.</p>
+      <a href="https://www.bodacc.fr/pages/donnees-ouvertes-et-api/">Source · BODACC, Direction de l’information légale et administrative</a>
+    </div>
+  </section>
+  <section class="local-indicator" id="urbanisme" aria-labelledby="urbanisme-title" hidden>
+    <h2 id="urbanisme-title">Autorisations d’urbanisme</h2>
+    <p id="urbanisme-place" class="local-place"></p>
+    <p>Permis et déclarations préalables accordés au cours des deux dernières années.</p>
+    <div class="health-controls">
+      <label>Type de dossier
+        <select id="urbanisme-type" disabled>
+          <option value="">Tous les types</option>
+          <option value="PC">Permis de construire</option>
+          <option value="DP">Déclaration préalable</option>
+          <option value="PA">Permis d’aménager</option>
+          <option value="PD">Permis de démolir</option>
+        </select>
+      </label>
+      <label>État du dossier
+        <select id="urbanisme-state" disabled>
+          <option value="">Tous les états</option>
+          <option value="2">Autorisation accordée</option>
+          <option value="5">Chantier déclaré commencé</option>
+          <option value="6">Chantier déclaré terminé</option>
+          <option value="4">Autorisation annulée</option>
+        </select>
+      </label>
+    </div>
+    <p id="urbanisme-status" role="status"></p>
+    <button id="urbanisme-retry" type="button" hidden>Réessayer</button>
+    <section id="urbanisme-map-section" aria-labelledby="urbanisme-map-title" hidden>
+      <h3 id="urbanisme-map-title">Carte des terrains</h3>
+      <p id="urbanisme-map-status" role="status"></p>
+      <div class="map-window address-map-frame" hidden>
+        <svg id="urbanisme-map" viewBox="0 0 640 400" aria-label="Carte interactive des terrains" aria-describedby="map-instructions" role="group" tabindex="0"><g aria-hidden="true"></g><g></g></svg>
+        <div class="map-controls" role="group" aria-label="Navigation sur la carte">
+          <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
+          <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>
+          <button type="button" aria-label="Réinitialiser la carte" title="Réinitialiser la carte" aria-disabled="true">↺</button>
+          <button type="button" class="map-touch-toggle" aria-pressed="false" hidden>Déplacer la carte</button>
+        </div>
+        <a class="map-attribution" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+      </div>
+      <p id="urbanisme-map-hint" hidden>Sélectionnez un point pour retrouver les dossiers liés à cette adresse.</p>
+      <div id="urbanisme-map-detail" hidden></div>
+    </section>
+    <ul id="urbanisme-list" aria-label="Dossiers d’urbanisme"></ul>
+    <button id="urbanisme-more" type="button" hidden>Afficher plus de dossiers</button>
+    <div class="insee-sources">
+      <p id="urbanisme-period"></p>
+      <p>Les données sont publiées chaque mois. Les déclarations d’ouverture et d’achèvement peuvent être enregistrées avec retard.</p>
+      <a href="https://www.statistiques.developpement-durable.gouv.fr/donnees-des-permis-de-construire-et-autres-autorisations-durbanisme">Source · Sitadel, ministère de la Transition écologique</a>
+    </div>
+  </section>
+  <section class="local-indicator" id="marches-publics" aria-labelledby="marches-title" hidden>
+    <h2 id="marches-title">Marchés publics de travaux</h2>
+    <p id="marches-place" class="local-place"></p>
+    <p>Les résultats couvrent les 12 derniers mois et les marchés dont le lieu d’exécution peut être rattaché à la commune.</p>
+    <div class="health-controls">
+      <label>Type de publication
+        <select id="marches-kind">
+          <option value="tenders">Appels d’offres · BOAMP</option>
+          <option value="awards">Marchés attribués · DECP</option>
+        </select>
+      </label>
+    </div>
+    <p id="marches-status" role="status"></p>
+    <ul id="marches-list" aria-label="Résultats de marchés publics"></ul>
+    <button id="marches-more" type="button" hidden>Afficher la suite</button>
+    <div class="insee-sources">
+      <p>Les sources renseignent la consultation et l’attribution. L’avancement du chantier peut être suivi auprès du maître d’ouvrage.</p>
+      <a href="https://www.boamp.fr/pages/donnees-ouvertes-et-api/">Source · BOAMP, Direction de l’information légale et administrative</a>
+      <a href="https://data.economie.gouv.fr/explore/dataset/decp-2022-marches-valides/">Source · Données essentielles de la commande publique</a>
     </div>
   </section>
   <section id="pollens" aria-labelledby="pollens-title" hidden>
@@ -129,15 +294,16 @@
     </section>
   </section>
   <section id="violences" aria-labelledby="violences-title" hidden>
-    <h2 id="violences-title">Violences physiques hors cadre familial</h2>
-    <p>Victimes enregistrées par la police et la gendarmerie, selon le lieu des faits.</p>
+    <h2 id="violences-title">Crimes et délits</h2>
+    <h3 id="violences-scope">Violences physiques hors cadre familial</h3>
+    <p>Pour cette catégorie, le SSMSI compte les victimes enregistrées par la police et la gendarmerie, selon le lieu des faits.</p>
     <div class="health-controls">
       <label>Département <select id="violences-department" disabled><option>Chargement…</option></select></label>
     </div>
     <div class="health-layout">
       <div class="health-visual">
         <div class="map-window">
-          <svg id="violences-map" viewBox="0 0 440 400" aria-label="Carte des départements" aria-describedby="map-instructions" role="group" tabindex="0"></svg>
+          <svg id="violences-map" viewBox="0 0 440 400" aria-label="Carte des départements" aria-describedby="violences-scope map-instructions" role="group" tabindex="0"></svg>
           <div class="map-controls" role="group" aria-label="Navigation sur la carte">
             <button type="button" aria-label="Zoom avant" title="Zoom avant">+</button>
             <button type="button" aria-label="Zoom arrière" title="Zoom arrière" aria-disabled="true">−</button>

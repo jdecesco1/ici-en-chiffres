@@ -1,4 +1,4 @@
-import {initMapNavigation} from './map.mjs';
+import {drawOsmTiles, initMapNavigation, mercator} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 import {shape} from './health.mjs';
 import {departmentCode} from './violences.mjs';
@@ -79,47 +79,18 @@ function mapView(svg, place, radius, points, view, selected, focusPoint) {
   const height = 400;
   const span = Math.PI * 2 * 6371 * Math.cos(rad(place.lat));
   const pixelsPerWorld = 160 * span / radius * view.zoom;
-  const zoom = Math.max(0, Math.min(18, Math.round(Math.log2(pixelsPerWorld / 256))));
-  const limit = 2 ** zoom;
-  const size = 256 * limit;
-  const scale = pixelsPerWorld / size;
-  const project = ({lat, lon}) => ({
-    x: (lon + 180) / 360 * size,
-    y: (1 - Math.asinh(Math.tan(rad(Math.max(-85, Math.min(85, lat))))) / Math.PI) * size / 2
-  });
-  const center = project(place);
+  const center = mercator(place);
   const centerX = (width / 2 - view.x) * view.zoom;
   const centerY = (height / 2 - view.y) * view.zoom;
-  const left = center.x - centerX / scale;
-  const top = center.y - centerY / scale;
-  const tiles = svg.firstElementChild;
-  const previousTiles = new Map([...tiles.children].map(tile => [tile.dataset.key, tile]));
-  for (let x = Math.floor(left / 256); x * 256 < left + width / scale; x++) {
-    for (let y = Math.max(0, Math.floor(top / 256)); y < limit && y * 256 < top + height / scale; y++) {
-      const key = `${zoom}/${x}/${y}`;
-      let tile = previousTiles.get(key);
-      previousTiles.delete(key);
-      if (!tile) {
-        const column = (x % limit + limit) % limit;
-        tile = shape('image', {href: `https://tile.openstreetmap.org/${zoom}/${column}/${y}.png`});
-        tile.dataset.key = key;
-        tiles.append(tile);
-      }
-      tile.setAttribute('x', (x * 256 - left) * scale);
-      tile.setAttribute('y', (y * 256 - top) * scale);
-      tile.setAttribute('width', 256 * scale + .2);
-      tile.setAttribute('height', 256 * scale + .2);
-    }
-  }
-  for (const tile of previousTiles.values()) tile.remove();
+  drawOsmTiles(svg.firstElementChild, {width, height, center, pixelsPerWorld, centerX, centerY});
 
   const plot = svg.lastElementChild;
   const groups = new Map();
   for (const point of points) {
-    const {x, y} = project(point);
-    const dx = ((x - center.x + size * 1.5) % size) - size / 2;
-    const cx = centerX + dx * scale;
-    const cy = (y - top) * scale;
+    const {x, y} = mercator(point);
+    const dx = ((x - center.x + 1.5) % 1) - .5;
+    const cx = centerX + dx * pixelsPerWorld;
+    const cy = centerY + (y - center.y) * pixelsPerWorld;
     if (cx < 0 || cx > width || cy < 0 || cy > height) continue;
     const key = points.length > 150 && point !== selected ? `${Math.floor(cx / 14)}/${Math.floor(cy / 14)}` : point;
     const group = groups.get(key);
