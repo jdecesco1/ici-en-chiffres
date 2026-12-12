@@ -1,6 +1,6 @@
 # GéoBODACC
 
-French-language web app for exploring BODACC notices and planning permissions by commune. Additional local indicators are available under « Autres indicateurs ».
+French-language web app for exploring BODACC notices, planning permissions and public works contracts by commune. Additional local indicators are available in the « Autres » tab.
 
 ## Run locally
 
@@ -73,7 +73,7 @@ The drinking-water tab calls [Hub’Eau](https://www.data.gouv.fr/dataservices/h
 
 The [DILA BODACC API](https://www.bodacc.fr/pages/donnees-ouvertes-et-api/) supplies the newest commercial notices from the last 12 months. The selected commune is matched by its published name and either a postal code from API Géo or its department. The tab displays legal-entity names, notice categories, publication dates, the published judgment type and date, and registered office addresses when available. Each result links to the official notice. Registered offices matched to numbered addresses by the [Géoplateforme geocoder](https://adresse.data.gouv.fr/outils/api-doc/adresse) appear on an interactive OpenStreetMap map with links to the matching notices. Results are fetched on demand.
 
-The company search covers the last two years of notices across France or within the selected commune. It accepts a company name as published in the BODACC or an exact nine-digit SIREN, including grouped digits. The results can be filtered by notice category and display the matched legal entity's SIREN when published.
+The optional advanced company search covers the last two years of notices across France or within the selected commune. It accepts a company name as published in the BODACC or an exact nine-digit SIREN, including grouped digits. Notice families are independently selectable, with all families except annual accounts selected by default. Results display the published activity, activity start date and notice comments when available, alongside the additional published details for sales and collective proceedings.
 
 Selecting a notice or its map button highlights and zooms to its mapped registered offices. The map reset button returns to the overview.
 

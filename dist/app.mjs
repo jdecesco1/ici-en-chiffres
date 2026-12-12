@@ -24,9 +24,12 @@ const showLocal = new Map([
 ]);
 const showViolences = initViolences();
 const road = initRoad();
-const indicatorButtons = [...document.querySelectorAll('[data-indicator]')];
+const tablist = document.querySelector('.indicator-tabs');
+const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+const otherButtons = [...byId('autres').querySelectorAll('[data-indicator]')];
 let place = {position: {lat: 48.85, lon: 2.35}, commune: {code: '75056', name: 'Paris'}};
 let selectedIndicator;
+let otherIndicator = 'insee';
 let pollenPlace;
 let locationRequest;
 
@@ -38,16 +41,24 @@ function refreshPollen() {
 
 function selectIndicator(key) {
   selectedIndicator = key;
+  const activeTab = byId(`tab-${key}`) || byId('tab-autres');
+  if (activeTab.id === 'tab-autres') otherIndicator = key;
+  for (const tab of tabs) {
+    const active = tab === activeTab;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    byId(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+  for (const button of otherButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.indicator === otherIndicator));
+  }
+
   const insee = key === 'insee';
   const pollen = key === 'pollens';
   const violence = key === 'violences';
   const traffic = key === 'accidents' || key === 'accidents-live';
-  for (const button of indicatorButtons) {
-    button.setAttribute('aria-pressed', String(button.dataset.indicator === key));
-  }
-  byId('other-indicators').open = byId('other-indicators').contains(
-    indicatorButtons.find(button => button.dataset.indicator === key));
-  for (const indicator of showLocal.keys()) byId(indicator).hidden = indicator !== key;
+  byId('eau-potable').hidden = key !== 'eau-potable';
+  byId('immobilier').hidden = key !== 'immobilier';
   byId('insee').hidden = !insee;
   byId('pollens').hidden = !pollen;
   byId('violences').hidden = !violence;
@@ -63,24 +74,50 @@ function selectIndicator(key) {
 }
 
 const indicatorHash = key => key === 'violences' ? '#crimes-et-delits' : '#' + key;
-const readIndicator = () => {
-  const hash = location.hash === '#violences' ? '#crimes-et-delits' : location.hash;
-  return indicatorButtons.find(button => indicatorHash(button.dataset.indicator) === hash);
-};
+const tabIndicator = tab => tab.id === 'tab-autres' ? otherIndicator : tab.getAttribute('aria-controls');
 
-for (const button of indicatorButtons) {
-  button.onclick = () => {
-    if (button.getAttribute('aria-pressed') === 'true') return;
-    const key = button.dataset.indicator;
-    history.replaceState(null, '', indicatorHash(key));
-    selectIndicator(key);
-  };
+function readIndicator() {
+  const hash = location.hash === '#violences' ? '#crimes-et-delits' : location.hash;
+  if (!hash) return 'bodacc';
+  const tab = tabs.find(tab => '#' + tab.getAttribute('aria-controls') === hash);
+  if (tab) return tabIndicator(tab);
+  return otherButtons.find(button => indicatorHash(button.dataset.indicator) === hash)?.dataset.indicator;
 }
-window.addEventListener('hashchange', () => {
-  const button = readIndicator();
-  if (button) selectIndicator(button.dataset.indicator);
+
+function activateIndicator(key) {
+  if (key === selectedIndicator) return;
+  history.replaceState(null, '', indicatorHash(key));
+  selectIndicator(key);
+}
+
+for (const tab of tabs) tab.onclick = () => activateIndicator(tabIndicator(tab));
+for (const button of otherButtons) button.onclick = () => activateIndicator(button.dataset.indicator);
+
+tablist.addEventListener('keydown', event => {
+  const index = tabs.indexOf(event.target);
+  const destinations = {
+    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+    ArrowRight: (index + 1) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1
+  };
+  if (index === -1 || !Object.hasOwn(destinations, event.key)) return;
+  event.preventDefault();
+  event.target.tabIndex = -1;
+  const next = tabs[destinations[event.key]];
+  next.tabIndex = 0;
+  next.focus();
 });
-selectIndicator(readIndicator()?.dataset.indicator || 'bodacc');
+tablist.addEventListener('focusout', event => {
+  if (tablist.contains(event.relatedTarget)) return;
+  for (const tab of tabs) tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+});
+
+window.addEventListener('hashchange', () => {
+  const key = readIndicator();
+  if (key && key !== selectedIndicator) selectIndicator(key);
+});
+selectIndicator(readIndicator() || 'bodacc');
 
 function setPlace(nextPlace) {
   place = nextPlace;

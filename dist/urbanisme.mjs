@@ -133,7 +133,9 @@ function renderPermit(permit) {
   time.dateTime = authorized;
   time.textContent = dates.format(new Date(authorized));
   const body = document.createElement('div');
+  body.className = 'permit-card';
   const title = document.createElement('strong');
+  title.className = 'permit-kind';
   title.textContent = types[type];
   const state = document.createElement('p');
   state.textContent = [states[status] || 'État non renseigné', number].join(' · ');
@@ -159,7 +161,7 @@ function renderPermit(permit) {
   showOnMap.setAttribute('aria-controls', 'urbanisme-map-section');
   actions.append(showOnMap);
   item.append(time, body, actions);
-  return {item, names: [`${types[type]} ${number}`], date: time.textContent, showOnMap, mapStatus,
+  return {item, names: [`${types[type]} ${number}`], date: time.textContent, family: type, familyLabel: types[type], showOnMap, mapStatus,
     addresses: address ? [address] : [], points: new Set(), located: false};
 }
 
@@ -173,7 +175,7 @@ export function initUrbanisme() {
   const list = byId('list');
   const more = byId('more');
   const retry = byId('retry');
-  const map = initAddressMap('urbanisme', 'des terrains');
+  const map = initAddressMap('urbanisme', 'des terrains', types);
   let active;
   let permits = [];
   let visible = [];

@@ -37,9 +37,9 @@ function addDetail(list, heading, value) {
 function legalEntities(raw, role = '') {
   const entries = decode(raw)?.personne;
   return (Array.isArray(entries) ? entries : [entries])
-    .filter(person => person?.typePersonne === 'pm' && clean(person.denomination))
+    .filter(person => person && (clean(person.denomination) || clean(person.nom) || clean(person.prenom)))
     .map(person => ({
-      name: clean(person.denomination),
+      name: clean(person.denomination) || [person.prenom, person.nom].map(clean).filter(Boolean).join(' '),
       siren: String(person.numeroImmatriculation?.numeroIdentification ?? '').replace(/\s/g, ''),
       address: officeAddress(person.adresseSiegeSocial),
       role
@@ -65,18 +65,50 @@ function notice(row, search) {
   dateNode.dateTime = row.dateparution;
   dateNode.textContent = dateFormat.format(date);
   const description = document.createElement('div');
+  description.className = 'bodacc-notice';
   const name = document.createElement('strong');
+  name.className = 'bodacc-notice-name';
   name.textContent = names.join(' · ');
   const meta = document.createElement('p');
-  meta.textContent = [row.familleavis_lib, row.typeavis_lib].filter(Boolean).join(' · ');
+  meta.className = 'bodacc-notice-meta';
+  if (row.familleavis_lib) {
+    const family = document.createElement('span');
+    family.className = 'bodacc-family';
+    family.textContent = row.familleavis_lib;
+    meta.append(family);
+  }
+  if (row.typeavis_lib) meta.append(row.typeavis_lib);
   description.append(name, meta);
   const details = document.createElement('dl');
+  const activityLists = [decode(row.listepersonnes)?.personne, decode(row.listeetablissements)?.etablissement]
+    .flatMap(value => Array.isArray(value) ? value : value ? [value] : []);
+  const activities = [...new Set(activityLists.map(entry => clean(entry.activite)).filter(Boolean))];
+  if (activities.length) addDetail(details, 'Activité', activities.join(' · '));
+  const act = decode(row.acte);
+  if (act?.dateCommencementActivite) {
+    const startDate = new Date(act.dateCommencementActivite);
+    addDetail(details, 'Date de commencement', Number.isFinite(startDate.getTime())
+      ? dateFormat.format(startDate) : clean(act.dateCommencementActivite));
+  }
+  const comments = [act?.descriptif, act?.vente?.opposition, decode(row.modificationsgenerales)?.descriptif,
+    decode(row.divers)?.descriptif].map(clean).filter(Boolean);
+  for (const comment of [...new Set(comments)]) addDetail(details, 'Commentaire BODACC', comment);
+  if (row.familleavis === 'vente') {
+    const previousOwners = legalEntities(row.listeprecedentproprietaire);
+    const previousOperators = legalEntities(row.listeprecedentexploitant);
+    const currentOwners = legalEntities(row.listepersonnes);
+    const people = entries => entries.map(({name}) => name).join(' · ');
+    if (previousOwners.length) addDetail(details, 'Ancien propriétaire', people(previousOwners));
+    else if (previousOperators.length) addDetail(details, 'Ancien propriétaire', people(previousOperators));
+    if (currentOwners.length) addDetail(details, 'Nouveau propriétaire', people(currentOwners));
+  }
   const judgment = decode(row.jugement);
   if (judgment) {
     const judgmentDate = /^\d{4}-\d{2}-\d{2}$/.test(judgment.date) ? new Date(judgment.date) : null;
     const decision = [clean(judgment.nature) || clean(judgment.famille),
       Number.isFinite(judgmentDate?.getTime()) ? dateFormat.format(judgmentDate) : ''].filter(Boolean).join(' · ');
     if (decision) addDetail(details, 'Jugement', decision);
+    if (clean(judgment.complementJugement)) addDetail(details, 'Complément jugement', clean(judgment.complementJugement));
   }
   for (const company of companies) {
     if (search) {
@@ -112,7 +144,7 @@ function notice(row, search) {
   description.append(mapStatus);
   actions.append(showOnMap, link);
   item.append(dateNode, description, actions);
-  return {item, names, date: dateNode.textContent, showOnMap, mapStatus,
+  return {item, names, date: dateNode.textContent, family: row.familleavis, familyLabel: row.familleavis_lib, showOnMap, mapStatus,
     addresses: companies.map(company => company.address).filter(Boolean), points: new Set(), located: false};
 }
 
@@ -127,7 +159,7 @@ function publicationPeriod(years) {
 export function initBodacc() {
   const byId = id => document.getElementById(id);
   const place = byId('bodacc-place');
-  const select = byId('bodacc-kind');
+  const kinds = [...byId('bodacc-kinds').querySelectorAll('input[type=checkbox]')];
   const status = byId('bodacc-status');
   const list = byId('bodacc-list');
   const more = byId('bodacc-more');
@@ -140,6 +172,9 @@ export function initBodacc() {
   const localScope = byId('bodacc-local-scope');
   const localSource = byId('bodacc-local-source');
   const officeMap = initAddressMap('bodacc', 'des sièges sociaux');
+  const noticePages = new Map();
+  const pageCacheDuration = 5 * 60 * 1000;
+  const pageCacheLimit = 50;
   let commune = {};
   let companySearch;
   let locationRequest;
@@ -160,12 +195,17 @@ export function initBodacc() {
     const filters = [local && locationFilter, search?.filter,
       `dateparution >= date'${since}'`, `dateparution <= date'${until}'`].filter(Boolean);
     if (!search) filters.push('search(listepersonnes, "pm")');
-    if (select.value) filters.push(`familleavis = ${quote(select.value)}`);
+    const selectedKinds = kinds.filter(kind => kind.checked).map(kind => kind.value);
+    if (selectedKinds.length < kinds.length) {
+      filters.push(selectedKinds.length
+        ? `familleavis IN (${selectedKinds.map(quote).join(',')})`
+        : 'familleavis = "__aucune_categorie_selectionnee__"');
+    }
 
     const url = new URL(endpoint);
     url.search = new URLSearchParams({
-      select: 'id,dateparution,familleavis_lib,typeavis_lib,listepersonnes,jugement' +
-        (search ? ',listeprecedentexploitant,listeprecedentproprietaire' : ''),
+      select: 'id,dateparution,familleavis,familleavis_lib,typeavis_lib,listepersonnes,listeetablissements,acte,jugement,modificationsgenerales,divers' +
+        ',listeprecedentexploitant,listeprecedentproprietaire',
       where: filters.join(' AND '),
       order_by: 'dateparution desc, id desc',
       limit: pageSize
@@ -178,8 +218,17 @@ export function initBodacc() {
       let capped = false;
       for (let attempt = 0; attempt < (search ? 3 : 1); attempt++) {
         url.searchParams.set('offset', offset);
-        const {results, total_count: total} = await getJson(url, signal);
-        if (signal.aborted) return;
+        const key = url.href;
+        const cached = noticePages.get(key);
+        let data = cached?.data;
+        if (!cached || cached.expiresAt <= Date.now()) {
+          data = await getJson(url, signal);
+          if (signal.aborted) return;
+          noticePages.delete(key);
+          noticePages.set(key, {data, expiresAt: Date.now() + pageCacheDuration});
+          if (noticePages.size > pageCacheLimit) noticePages.delete(noticePages.keys().next().value);
+        }
+        const {results, total_count: total} = data;
         const page = results.map(row => notice(row, search)).filter(Boolean);
         list.append(...page.map(({item}) => item));
         officeMap.add(page);
@@ -235,13 +284,11 @@ export function initBodacc() {
     resetNotices();
     updateScope();
     if (!usesCommune()) {
-      select.disabled = false;
       load();
       return;
     }
     const {code, name} = commune;
     const department = departmentCode(code);
-    select.disabled = true;
     if (!department || !name) {
       status.textContent = 'Recherchez une commune ou utilisez votre position.';
       return;
@@ -256,7 +303,6 @@ export function initBodacc() {
     const area = [`numerodepartement = ${quote(department)}`];
     if (postcodes.length) area.push(`cp IN (${postcodes.map(quote).join(',')})`);
     locationFilter = `ville = ${quote(info.nom || name)} AND (${area.join(' OR ')})`;
-    select.disabled = false;
     load();
   }
 
@@ -278,7 +324,6 @@ export function initBodacc() {
     searchError.textContent = '';
     companySearch = {term, siren, name, filter: siren ? `registre = ${quote(siren)}`
       : `search(commercant, ${quote(words)})`};
-    select.value = '';
     restart();
   };
   input.oninput = () => { searchError.textContent = ''; };
@@ -289,11 +334,10 @@ export function initBodacc() {
     companySearch = undefined;
     input.value = '';
     searchError.textContent = '';
-    select.value = '';
     input.focus();
     restart();
   };
-  select.onchange = () => {
+  for (const kind of kinds) kind.onchange = () => {
     resetNotices();
     load();
   };

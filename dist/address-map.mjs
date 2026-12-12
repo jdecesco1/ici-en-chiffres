@@ -40,7 +40,43 @@ async function locate(address, signal) {
   return null;
 }
 
-export function initAddressMap(prefix, subject) {
+const markerStyles = {
+  creation: ['#17804a', 'plus'],
+  immatriculation: ['#3675b5', 'square'],
+  modification: ['#8063ad', 'diamond'],
+  radiation: ['#69737d', 'minus'],
+  vente: ['#d47819', 'triangle'],
+  collective: ['#c7443e', 'hexagon'],
+  conciliation: ['#a34378', 'equals'],
+  dpc: ['#627d91', 'square'],
+  PC: ['#0868ad', 'house'],
+  DP: ['#6b4bb1', 'document'],
+  PA: ['#17715b', 'plots'],
+  PD: ['#b73740', 'demolition']
+};
+
+const iconPaths = {
+  diamond: 'M0 -10 L9 0 L0 10 L-9 0 Z',
+  triangle: 'M0 -10 L10 8 L-10 8 Z',
+  hexagon: 'M-8 -5 L0 -10 L8 -5 L8 5 L0 10 L-8 5 Z',
+  minus: 'M-9 -3 H9 V3 H-9 Z',
+  plus: 'M-3 -9 H3 V-3 H9 V3 H3 V9 H-3 V3 H-9 V-3 H-3 Z',
+  equals: 'M-8 -7 H8 V-2 H-8 Z M-8 2 H8 V7 H-8 Z',
+  house: 'M-11 -1 L0 -10 L11 -1 H8 V9 H2 V3 H-2 V9 H-8 V-1 Z',
+  document: 'M-7 -10 H2 L8 -4 V10 H-7 Z M1 -8 V-3 H6 Z M-4 0 H5 V2 H-4 Z M-4 4 H5 V6 H-4 Z',
+  plots: 'M-9 -9 H-1 V9 H-9 Z M1 -9 H9 V-1 H1 Z M1 1 H9 V9 H1 Z',
+  demolition: 'M-10 -6 L-6 -10 L0 -4 L6 -10 L10 -6 L4 0 L10 6 L6 10 L0 4 L-6 10 L-10 6 L-4 0 Z'
+};
+
+function markerIcon(family) {
+  const [fill, icon] = markerStyles[family] || ['#145b52', 'circle'];
+  const attrs = {fill, 'data-icon': icon, 'aria-hidden': 'true'};
+  if (icon === 'circle') return shape('circle', {...attrs, r: 9});
+  if (icon === 'square') return shape('rect', {...attrs, x: -8, y: -8, width: 16, height: 16, rx: 2});
+  return shape('path', {...attrs, d: iconPaths[icon], 'fill-rule': 'evenodd'});
+}
+
+export function initAddressMap(prefix, subject, legendLabels) {
   const byId = suffix => document.getElementById(`${prefix}-${suffix}`);
   const section = byId('map-section');
   const svg = byId('map');
@@ -48,10 +84,23 @@ export function initAddressMap(prefix, subject) {
   const status = byId('map-status');
   const hint = byId('map-hint');
   const detail = byId('map-detail');
+  const isBodacc = prefix === 'bodacc';
+  const legend = byId('map-legend');
+  if (legend && legendLabels) {
+    for (const [family, label] of Object.entries(legendLabels)) {
+      const entry = document.createElement('li');
+      const symbol = shape('svg', {viewBox: '-12 -12 24 24', 'aria-hidden': 'true'});
+      symbol.append(markerIcon(family));
+      entry.append(symbol, label);
+      legend.append(entry);
+    }
+  }
   const {width, height} = svg.viewBox.baseVal;
   const locations = new Map();
   const markers = new Map();
   const addresses = new Map();
+  const geocodeCache = new Map();
+  const geocodeCacheLimit = 1000;
   let request;
   let queue;
   let selected;
@@ -92,13 +141,20 @@ export function initAddressMap(prefix, subject) {
     navigation.refresh();
     const heading = document.createElement('strong');
     heading.textContent = [...point.labels].join(' · ');
+    detail.replaceChildren(heading);
+    if (point.families.size) {
+      const families = document.createElement('p');
+      families.className = 'address-map-types';
+      families.textContent = [...point.families.values()].join(' · ');
+      detail.append(families);
+    }
     const list = document.createElement('ul');
     for (const notice of point.notices) {
       const entry = document.createElement('li');
       entry.append(noticeLink(notice));
       list.append(entry);
     }
-    detail.replaceChildren(heading, list);
+    detail.append(list);
     detail.hidden = false;
   }
 
@@ -151,7 +207,7 @@ export function initAddressMap(prefix, subject) {
     for (const point of points) {
       let marker = markers.get(point);
       if (!marker) {
-        marker = shape('circle', {r: 9, class: 'address-marker', role: 'button', 'aria-pressed': 'false'});
+        marker = shape('g', {class: 'address-marker', role: 'button', 'aria-pressed': 'false'});
         marker.onclick = () => select(point);
         marker.onkeydown = event => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -162,7 +218,20 @@ export function initAddressMap(prefix, subject) {
         markers.set(point, marker);
         svg.lastElementChild.append(marker);
       }
-      const label = [...point.labels].join(' · ');
+      const families = [...point.families.keys()];
+      const shownFamilies = isBodacc ? families.slice(0, 1) : families;
+      const iconKey = shownFamilies.join(',');
+      if (marker.dataset.families !== iconKey) {
+        const icons = (shownFamilies.length ? shownFamilies : [undefined]).map((family, index, entries) => {
+          const icon = markerIcon(family);
+          const shift = (index - (entries.length - 1) / 2) * 22;
+          icon.setAttribute('transform', `translate(${shift} 0)`);
+          return icon;
+        });
+        marker.replaceChildren(marker.firstElementChild, ...icons);
+        marker.dataset.families = iconKey;
+      }
+      const label = [...point.labels, ...point.families.values()].join(' · ');
       const highlighted = String(point === selected || Boolean(focusedNotice?.points.has(point)));
       if (marker.getAttribute('aria-pressed') !== highlighted) {
         marker.setAttribute('aria-pressed', highlighted);
@@ -172,8 +241,7 @@ export function initAddressMap(prefix, subject) {
       marker.firstElementChild.textContent = label;
       const x = centerX + wrap(point.x - center.x) * pixelsPerWorld;
       const y = centerY + (point.y - center.y) * pixelsPerWorld;
-      marker.setAttribute('cx', x);
-      marker.setAttribute('cy', y);
+      marker.setAttribute('transform', `translate(${x} ${y})`);
       const visible = x >= 0 && x <= width && y >= 0 && y <= height;
       marker.setAttribute('visibility', visible ? 'visible' : 'hidden');
       marker.setAttribute('tabindex', visible ? 0 : -1);
@@ -215,6 +283,32 @@ export function initAddressMap(prefix, subject) {
           entries.get(address.key).notices.add(notice);
         }
       }
+      function addLocation(entry, result) {
+        if (!result) return;
+        const position = `${result.x}/${result.y}`;
+        if (!locations.has(position)) {
+          locations.set(position, {...result, labels: new Set(), notices: new Set(), families: new Map()});
+        }
+        const point = locations.get(position);
+        point.labels.add(entry.address.label);
+        for (const notice of entry.notices) {
+          point.notices.add(notice);
+          if (notice.family) point.families.set(notice.family, notice.familyLabel || notice.family);
+          notice.points.add(point);
+        }
+      }
+
+      for (const [key, entry] of entries) {
+        if (!geocodeCache.has(key)) continue;
+        const result = geocodeCache.get(key);
+        addresses.set(key, result);
+        addLocation(entry, result);
+        entries.delete(key);
+      }
+      if (locations.size && entries.size && isBodacc) {
+        frame.hidden = hint.hidden = false;
+        navigation.refresh();
+      }
       const pending = entries.entries();
       async function worker() {
         for (const [key, entry] of pending) {
@@ -224,20 +318,15 @@ export function initAddressMap(prefix, subject) {
               const result = await locate(entry.address, signal);
               if (signal.aborted) return;
               addresses.set(key, result);
+              if (isBodacc) {
+                geocodeCache.set(key, result);
+                if (geocodeCache.size > geocodeCacheLimit) geocodeCache.delete(geocodeCache.keys().next().value);
+              }
             } catch {
               continue;
             }
           }
-          const result = addresses.get(key);
-          if (!result) continue;
-          const position = `${result.x}/${result.y}`;
-          if (!locations.has(position)) locations.set(position, {...result, labels: new Set(), notices: new Set()});
-          const point = locations.get(position);
-          point.labels.add(entry.address.label);
-          for (const notice of entry.notices) {
-            point.notices.add(notice);
-            notice.points.add(point);
-          }
+          addLocation(entry, addresses.get(key));
         }
       }
       await Promise.all(Array.from({length: Math.min(4, entries.size)}, worker));
