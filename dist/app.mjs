@@ -7,6 +7,7 @@ import {initHealthMap} from './health.mjs';
 import {initPollen} from './pollen.mjs';
 import {initViolences} from './violences.mjs';
 import {initRoad} from './road.mjs';
+import {setUserPosition} from './map.mjs';
 
 const byId = id => document.getElementById(id);
 const gps = byId('gps');
@@ -172,6 +173,7 @@ gps.onclick = () => {
   navigator.geolocation.getCurrentPosition(async ({coords}) => {
     if (signal.aborted) return;
     const position = {lat: coords.latitude, lon: coords.longitude};
+    setUserPosition(position);
     locationStatus.textContent = 'Recherche de votre commune…';
     const commune = await lookupCommune(position, signal).catch(() => undefined);
     await selectPlace({position, commune}, signal);

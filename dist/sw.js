@@ -1,4 +1,4 @@
-const version = 'a-deux-pas-shell-v33';
+const version = 'a-deux-pas-shell-v34';
 const assets = ['./', './style.css', './app.mjs', './runtime.mjs', './health.mjs', './insee.mjs', './local-data.mjs', './bodacc.mjs', './urbanisme.mjs', './marches.mjs', './address-map.mjs', './incidence.mjs', './pollen.mjs', './violences.mjs', './road.mjs', './map.mjs', './regions.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const shellUrls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
 

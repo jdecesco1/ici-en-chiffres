@@ -1,5 +1,5 @@
 import {shape} from './health.mjs';
-import {drawOsmTiles, initMapNavigation, mercator} from './map.mjs';
+import {drawOsmTiles, getUserPosition, initMapNavigation, initUserLocation, mercator} from './map.mjs';
 
 const geocoder = 'https://data.geopf.fr/geocodage/search';
 export const clean = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
@@ -96,6 +96,7 @@ export function initAddressMap(prefix, subject, legendLabels) {
     }
   }
   const {width, height} = svg.viewBox.baseVal;
+  const [tiles, plot] = svg.children;
   const locations = new Map();
   const markers = new Map();
   const addresses = new Map();
@@ -111,6 +112,7 @@ export function initAddressMap(prefix, subject, legendLabels) {
     isFocused: () => Boolean(focusedNotice),
     clearFocus: clearSelection
   });
+  const drawUserLocation = initUserLocation(svg, navigation.refresh);
 
   function clearSelection() {
     if (pendingNotice) pendingNotice.mapStatus.textContent = '';
@@ -191,8 +193,17 @@ export function initAddressMap(prefix, subject, legendLabels) {
   function draw(view) {
     const points = [...locations.values()];
     if (!points.length) return;
-    const extent = focusedNotice ? [...focusedNotice.points] : points;
+    const extent = focusedNotice ? [...focusedNotice.points] : [...points];
     const anchor = extent[0];
+    const user = getUserPosition();
+    if (user && !focusedNotice) {
+      const position = mercator(user);
+      const localWorldKm = 40075 * Math.cos(Math.min(Math.abs(user.lat), 85) * Math.PI / 180);
+      // Include a nearby GPS fix without expanding a local map to a distant location.
+      const nearby = points.some(point =>
+        Math.hypot(wrap(point.x - position.x), point.y - position.y) * localWorldKm <= 15);
+      if (nearby) extent.push(position);
+    }
     const xs = extent.map(point => wrap(point.x - anchor.x));
     const ys = extent.map(point => point.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs);
@@ -203,7 +214,11 @@ export function initAddressMap(prefix, subject, legendLabels) {
     const pixelsPerWorld = fit * view.zoom;
     const centerX = (width / 2 - view.x) * view.zoom;
     const centerY = (height / 2 - view.y) * view.zoom;
-    drawOsmTiles(svg.firstElementChild, {width, height, center, pixelsPerWorld, centerX, centerY});
+    drawOsmTiles(tiles, {width, height, center, pixelsPerWorld, centerX, centerY});
+    const project = point => [
+      centerX + wrap(point.x - center.x) * pixelsPerWorld,
+      centerY + (point.y - center.y) * pixelsPerWorld
+    ];
     for (const point of points) {
       let marker = markers.get(point);
       if (!marker) {
@@ -216,7 +231,7 @@ export function initAddressMap(prefix, subject, legendLabels) {
         };
         marker.append(shape('title', {}));
         markers.set(point, marker);
-        svg.lastElementChild.append(marker);
+        plot.append(marker);
       }
       const families = [...point.families.keys()];
       const shownFamilies = isBodacc ? families.slice(0, 1) : families;
@@ -235,17 +250,20 @@ export function initAddressMap(prefix, subject, legendLabels) {
       const highlighted = String(point === selected || Boolean(focusedNotice?.points.has(point)));
       if (marker.getAttribute('aria-pressed') !== highlighted) {
         marker.setAttribute('aria-pressed', highlighted);
-        if (highlighted === 'true' && document.activeElement !== marker) svg.lastElementChild.append(marker);
+        if (highlighted === 'true' && document.activeElement !== marker) plot.append(marker);
       }
       marker.setAttribute('aria-label', label);
       marker.firstElementChild.textContent = label;
-      const x = centerX + wrap(point.x - center.x) * pixelsPerWorld;
-      const y = centerY + (point.y - center.y) * pixelsPerWorld;
+      const [x, y] = project(point);
       marker.setAttribute('transform', `translate(${x} ${y})`);
       const visible = x >= 0 && x <= width && y >= 0 && y <= height;
       marker.setAttribute('visibility', visible ? 'visible' : 'hidden');
       marker.setAttribute('tabindex', visible ? 0 : -1);
     }
+    drawUserLocation(position => {
+      const [x, y] = project(mercator(position));
+      if (x >= 0 && x <= width && y >= 0 && y <= height) return [x, y];
+    });
   }
 
   function reset() {
@@ -255,8 +273,9 @@ export function initAddressMap(prefix, subject, legendLabels) {
     locations.clear();
     markers.clear();
     addresses.clear();
-    svg.firstElementChild.replaceChildren();
-    svg.lastElementChild.replaceChildren();
+    tiles.replaceChildren();
+    plot.replaceChildren();
+    drawUserLocation();
     clearSelection();
     section.hidden = frame.hidden = hint.hidden = true;
     navigation.reset();

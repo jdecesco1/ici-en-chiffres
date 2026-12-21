@@ -1,4 +1,4 @@
-import {drawOsmTiles, initMapNavigation, mercator} from './map.mjs';
+import {drawOsmTiles, initMapNavigation, initUserLocation, mercator} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 import {shape} from './health.mjs';
 import {departmentCode} from './violences.mjs';
@@ -84,13 +84,15 @@ function mapView(svg, place, radius, points, view, selected, focusPoint) {
   const centerY = (height / 2 - view.y) * view.zoom;
   drawOsmTiles(svg.firstElementChild, {width, height, center, pixelsPerWorld, centerX, centerY});
 
-  const plot = svg.lastElementChild;
+  const plot = svg.children[1];
+  const project = position => {
+    const {x, y} = mercator(position);
+    const dx = ((x - center.x + 1.5) % 1) - .5;
+    return [centerX + dx * pixelsPerWorld, centerY + (y - center.y) * pixelsPerWorld];
+  };
   const groups = new Map();
   for (const point of points) {
-    const {x, y} = mercator(point);
-    const dx = ((x - center.x + 1.5) % 1) - .5;
-    const cx = centerX + dx * pixelsPerWorld;
-    const cy = centerY + (y - center.y) * pixelsPerWorld;
+    const [cx, cy] = project(point);
     if (cx < 0 || cx > width || cy < 0 || cy > height) continue;
     const key = points.length > 150 && point !== selected ? `${Math.floor(cx / 14)}/${Math.floor(cy / 14)}` : point;
     const group = groups.get(key);
@@ -115,6 +117,7 @@ function mapView(svg, place, radius, points, view, selected, focusPoint) {
   }
   plot.replaceChildren(shape('circle', {cx: centerX, cy: centerY, r: 160 * view.zoom, class: 'road-perimeter'}),
     markers, shape('circle', {cx: centerX, cy: centerY, r: 5, class: 'road-center'}));
+  return project;
 }
 
 export function initRoad() {
@@ -146,9 +149,16 @@ export function initRoad() {
     view = nextView;
     drawMap();
   });
+  const drawUserLocation = initUserLocation(svg, () => { if (mode) drawMap(); });
 
   function drawMap() {
-    if (place) mapView(svg, place.position, Number(radius.value), rows, view, selected, selectAccident);
+    if (!place) return;
+    const project = mapView(svg, place.position, Number(radius.value), rows, view, selected, selectAccident);
+    drawUserLocation(position => {
+      const [x, y] = project(position);
+      const {width, height} = svg.viewBox.baseVal;
+      if (x >= 0 && x <= width && y >= 0 && y <= height) return [x, y];
+    });
   }
 
   function selectAccident(point, count = 1, anchor) {

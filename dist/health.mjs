@@ -1,5 +1,5 @@
 import {fetchIncidence} from './incidence.mjs';
-import {initMapNavigation} from './map.mjs';
+import {initMapNavigation, initUserLocation} from './map.mjs';
 import {snapshots} from './runtime.mjs';
 
 const origin = 'https://odisse.santepubliquefrance.fr';
@@ -75,6 +75,24 @@ function insideRing([x, y], ring) {
   return inside;
 }
 
+function containsPoint(feature, point) {
+  return polygons(feature).some(([shell, ...holes]) =>
+    insideRing(point, shell) && !holes.some(hole => insideRing(point, hole)));
+}
+
+export function initBoundaryUserLocation(svg, projections) {
+  const drawUserLocation = initUserLocation(svg, draw);
+  function draw() {
+    drawUserLocation(({lat, lon}) => {
+      const point = [lon, lat];
+      for (const [feature, project] of projections) {
+        if (containsPoint(feature, point)) return project(point);
+      }
+    });
+  }
+  return draw;
+}
+
 export function fit(features, [left, top, width, height], latitude) {
   const factor = Math.cos(latitude * Math.PI / 180);
   const points = features.flatMap(feature => polygons(feature).flat(2));
@@ -88,7 +106,7 @@ export function fit(features, [left, top, width, height], latitude) {
   return ([x, y]) => [
     left + (width - extentX * scale) / 2 + (x * factor - minX) * scale,
     top + (height - extentY * scale) / 2 + (maxY - y) * scale
-  ].map(n => n.toFixed(2)).join(',');
+  ].map(n => n.toFixed(2));
 }
 
 export function shape(tag, attrs) {
@@ -155,6 +173,8 @@ export function initHealthMap(initialCenter) {
   let incidenceRequest;
   let incidenceFailed = false;
   const paths = new Map();
+  const projections = new Map();
+  const drawUserLocation = initBoundaryUserLocation(svg, projections);
   let features = [];
   let center = initialCenter;
   let selected = 'flu';
@@ -177,6 +197,7 @@ export function initHealthMap(initialCenter) {
       path.classList.toggle('selected', key === code);
       if (key === code) path.parentElement.append(path);
     }
+    drawUserLocation();
     period.textContent = data?.start ? periodLabel(data.start) : '';
     detail.replaceChildren();
     const lines = error ? [error] : !data ? ['Chargement des données Odissé…'] : [
@@ -202,8 +223,7 @@ export function initHealthMap(initialCenter) {
   function locate(position) {
     center = position;
     const point = [position.lon, position.lat];
-    const match = features.find(feature => polygons(feature).some(([shell, ...holes]) =>
-      insideRing(point, shell) && !holes.some(hole => insideRing(point, hole))));
+    const match = features.find(feature => containsPoint(feature, point));
     region.value = match?.properties.code || '';
     render();
     return match?.properties.nom;
@@ -220,6 +240,7 @@ export function initHealthMap(initialCenter) {
     path.addEventListener('click', () => { region.value = code; render(); });
     svg.append(path);
     paths.set(code, path);
+    projections.set(feature, project);
   }
 
   const boundaries = getJson('./regions.json').then(collection => {

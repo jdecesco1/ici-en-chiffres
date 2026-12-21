@@ -1,4 +1,36 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const locationListeners = new Set();
+let userPosition;
+
+export function setUserPosition(position) {
+  userPosition = position;
+  for (const listener of locationListeners) listener();
+}
+
+export const getUserPosition = () => userPosition;
+
+export function initUserLocation(svg, redraw) {
+  const marker = document.createElementNS(svg.namespaceURI, 'circle');
+  marker.setAttribute('class', 'user-location-marker');
+  marker.setAttribute('visibility', 'hidden');
+  marker.setAttribute('aria-hidden', 'true');
+  const legend = document.createElement('p');
+  legend.className = 'user-location-legend';
+  legend.hidden = true;
+  legend.textContent = 'Votre position';
+  svg.parentElement.after(legend);
+  locationListeners.add(redraw);
+
+  return project => {
+    const point = userPosition && project?.(userPosition);
+    marker.setAttribute('visibility', point ? 'visible' : 'hidden');
+    legend.hidden = !point;
+    if (!point) return;
+    marker.setAttribute('cx', point[0]);
+    marker.setAttribute('cy', point[1]);
+    if (svg.lastElementChild !== marker) svg.append(marker);
+  };
+}
 
 export function mercator({lat, lon}) {
   const radians = clamp(lat, -85, 85) * Math.PI / 180;
@@ -52,7 +84,10 @@ export function initMapNavigation(svg, draw, {isFocused = () => false, clearFocu
     zoomOut.setAttribute('aria-disabled', String(zoom === 1));
     resetButton.setAttribute('aria-disabled', String(zoom === 1 && !isFocused()));
     if (draw) draw(view);
-    else svg.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
+    else {
+      svg.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
+      svg.style.setProperty('--map-zoom', zoom);
+    }
   }
 
   function zoomBy(factor, from = [.5, .5], to = from) {

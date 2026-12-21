@@ -72,6 +72,10 @@ footer ul{padding-left:1.2rem}
 .map-window>svg.map-gestures{touch-action:none}
 .map-window>svg.dragging,.map-window>svg.dragging *{cursor:grabbing}
 .map-window>svg:focus-visible{outline-offset:-4px}
+.user-location-marker{r:calc(7px / var(--map-zoom,1));fill:#0667d0;stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.user-location-legend{display:flex;align-items:center;gap:.45rem;margin:.35rem 0;color:var(--muted);font-size:.875rem}
+.user-location-legend[hidden]{display:none}
+.user-location-legend::before{content:"";width:.7rem;height:.7rem;flex:none;border-radius:50%;background:#0667d0}
 #health-map,#violences-map{width:min(100%,28rem);height:auto;aspect-ratio:11/10;margin-inline:auto}
 #health-map path,#violences-map path{cursor:pointer;stroke:#fff;stroke-width:1;fill-rule:evenodd;vector-effect:non-scaling-stroke}
 #health-map path:hover,#violences-map path:hover{stroke:#103d33;stroke-width:1.5;filter:brightness(.91)}

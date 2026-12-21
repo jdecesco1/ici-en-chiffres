@@ -1,5 +1,5 @@
 import {initMapNavigation} from './map.mjs';
-import {color, fit, polygons, shape} from './health.mjs';
+import {color, fit, initBoundaryUserLocation, polygons, shape} from './health.mjs';
 
 const overseas = {'971': 'Guadeloupe', '972': 'Martinique', '973': 'Guyane', '974': 'La Réunion', '976': 'Mayotte'};
 const number = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 1});
@@ -31,6 +31,8 @@ export function initViolences() {
   const local = byId('violences-commune');
   const history = byId('violences-history');
   const paths = new Map();
+  const projections = new Map();
+  const drawUserLocation = initBoundaryUserLocation(map, projections);
   const communeFiles = new Map();
   let mapRequest;
   let dataset;
@@ -50,6 +52,7 @@ export function initViolences() {
       path.classList.toggle('selected', key === code);
       if (key === code) path.parentElement.append(path);
     }
+    drawUserLocation();
     detail.replaceChildren(text('h3', code ? select.selectedOptions[0].textContent : 'Choisissez un département'),
       text('p', `Année ${year} · Édition ${edition}`));
     if (code) {
@@ -103,6 +106,7 @@ export function initViolences() {
     path.onclick = () => { select.value = code; render(); };
     map.append(path);
     paths.set(code, path);
+    projections.set(feature, project);
   }
 
   async function initMap() {
