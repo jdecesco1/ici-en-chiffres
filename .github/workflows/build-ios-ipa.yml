@@ -1,0 +1,44 @@
+name: Build iPhone IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build for iPhone
+        run: |
+          xcodebuild build \
+            -project ios/GeoBODACC.xcodeproj \
+            -scheme GeoBODACC \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/GeoBODACC" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          staging="$(mktemp -d "$RUNNER_TEMP/GeoBODACC-ipa.XXXXXX")"
+          mkdir "$staging/Payload"
+          app="$RUNNER_TEMP/GeoBODACC/Build/Products/Release-iphoneos/GeoBODACC.app"
+          test -x "$app/GeoBODACC"
+          ditto "$app" "$staging/Payload/GeoBODACC.app"
+          cd "$staging"
+          zip -q -r "$RUNNER_TEMP/GeoBODACC-unsigned.ipa" Payload
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: GeoBODACC-unsigned
+          path: ${{ runner.temp }}/GeoBODACC-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
