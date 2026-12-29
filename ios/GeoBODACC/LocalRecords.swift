@@ -563,9 +563,9 @@ private struct Contract: Identifiable {
                         }
                     } else if ["lieuexecution", "lieuexecutionprincipal", "lieuprestation"].contains(field) {
                         let normalized = " \(normalize(label)) "
-                        let postalTokens = normalized.split(separator: " ").filter {
+                        let postalTokens = normalized.components(separatedBy: " ").filter {
                             $0.count == 5 && $0.allSatisfy(\.isNumber)
-                        }.map(String.init)
+                        }
                         let validPostalCode = postalTokens.isEmpty || area.postcodes.isEmpty ||
                             postalTokens.contains(where: area.postcodes.contains)
                         let isStreet = ["rue", "avenue", "route", "boulevard", "place", "chemin"].contains { road in
