@@ -42,8 +42,7 @@ struct CompanySearch: Hashable, Sendable {
             value = digits
             siren = digits
         } else {
-            let words = term.components(separatedBy: CharacterSet.alphanumerics.inverted)
-                .filter { !$0.isEmpty }.joined(separator: " ")
+            let words = Self.words(term)
             guard words.count >= 2, !digits.allSatisfy(\.isNumber) else { return nil }
             value = words
             siren = nil
@@ -54,7 +53,12 @@ struct CompanySearch: Hashable, Sendable {
         if let siren {
             return person.numeroImmatriculation?.numeroIdentification?.filter { !$0.isWhitespace } == siren
         }
-        return person.name.range(of: value, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        return Self.words(person.name).range(of: value, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    private static func words(_ input: String) -> String {
+        input.components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

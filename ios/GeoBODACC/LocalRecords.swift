@@ -168,7 +168,10 @@ private struct Permit: Identifiable {
 
     private struct Catalogue: Decodable {
         struct File: Decodable {
-            struct Edition: Decodable { let millesime: String }
+            struct Edition: Decodable {
+                let millesime: String
+                let date_diffusion: String?
+            }
             let rid: String
             let millesimes: [Edition]
         }
@@ -189,9 +192,17 @@ private struct Permit: Identifiable {
         var permits: [String: Permit] = [:]
         var editions: Set<String> = []
         var succeeded = 0
+        let now = Date()
+        let timestamp = ISO8601DateFormatter()
+        timestamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let timestampWithoutFraction = ISO8601DateFormatter()
         for resource in resources {
-            guard let edition = catalogue.datafiles.first(where: { $0.rid == resource.id })?
-                .millesimes.map(\.millesime).max() else { continue }
+            let published = catalogue.datafiles.first(where: { $0.rid == resource.id })?.millesimes.filter { edition in
+                guard let date = edition.date_diffusion else { return true }
+                let publication = timestamp.date(from: date) ?? timestampWithoutFraction.date(from: date)
+                return publication.map { $0 <= now } ?? false
+            }
+            guard let edition = published?.map(\.millesime).max() else { continue }
             do {
                 let rows = try await read(resource, edition: edition, commune: commune, since: since)
                 for row in rows {

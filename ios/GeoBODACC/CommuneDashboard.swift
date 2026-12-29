@@ -84,6 +84,7 @@ struct CommuneDashboard: View {
                             ForEach(Topic.allCases) { topic in
                                 NavigationLink {
                                     destination(topic, commune: commune)
+                                        .id(commune.id)
                                 } label: {
                                     Label(topic.rawValue, systemImage: topic.icon)
                                 }
@@ -168,6 +169,7 @@ struct CommuneDashboard: View {
                     ForEach(Topic.allCases) { topic in
                         NavigationLink {
                             destination(topic, commune: commune)
+                                .id(commune.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 10) {
                                 Image(systemName: topic.icon)
