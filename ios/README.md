@@ -1,6 +1,8 @@
 # GéoBODACC for iPhone
 
-Version 0.1.0 targets iOS 17 and later. Search for a French commune by name or postal code, browse twelve months of BODACC notices, and open the official publication. The app uses the same API Géo and BODACC public sources as the website. Searches and notices require an internet connection.
+Version 0.2.0 targets iOS 17 and later. The commune dashboard provides an interactive map, BODACC notices and company search, Sitadel planning authorizations, BOAMP and DECP public works contracts, and the project's bundled Insee figures.
+
+On app launch, GéoBODACC uses foreground location permission to resolve the current commune via API Géo. The device keeps the last commune and its public centre for the dashboard. Search by commune, postcode or address is available even when location access is disabled.
 
 ## Run and export
 

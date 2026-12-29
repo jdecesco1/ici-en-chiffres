@@ -9,6 +9,10 @@
 		A10000000000000000000001 /* GeoBODACCApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* GeoBODACCApp.swift */; };
 		A10000000000000000000002 /* BODACCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* BODACCClient.swift */; };
 		A10000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* Assets.xcassets */; };
+		A10000000000000000000019 /* CommuneDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001C /* CommuneDashboard.swift */; };
+		A1000000000000000000001A /* LocalRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001D /* LocalRecords.swift */; };
+		A1000000000000000000001B /* InseeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001E /* InseeView.swift */; };
+		A1000000000000000000001F /* insee-data in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* insee-data */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,6 +21,10 @@
 		A10000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A10000000000000000000007 /* GeoBODACC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GeoBODACC.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000018 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		A1000000000000000000001C /* CommuneDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuneDashboard.swift; sourceTree = "<group>"; };
+		A1000000000000000000001D /* LocalRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalRecords.swift; sourceTree = "<group>"; };
+		A1000000000000000000001E /* InseeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InseeView.swift; sourceTree = "<group>"; };
+		A10000000000000000000020 /* insee-data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "insee-data"; path = "../dist/insee-data"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -34,6 +42,10 @@
 			children = (
 				A10000000000000000000004 /* GeoBODACCApp.swift */,
 				A10000000000000000000005 /* BODACCClient.swift */,
+				A1000000000000000000001C /* CommuneDashboard.swift */,
+				A1000000000000000000001D /* LocalRecords.swift */,
+				A1000000000000000000001E /* InseeView.swift */,
+				A10000000000000000000020 /* insee-data */,
 				A10000000000000000000006 /* Assets.xcassets */,
 			);
 			path = GeoBODACC;
@@ -95,6 +107,9 @@
 			files = (
 				A10000000000000000000001 /* GeoBODACCApp.swift in Sources */,
 				A10000000000000000000002 /* BODACCClient.swift in Sources */,
+				A10000000000000000000019 /* CommuneDashboard.swift in Sources */,
+				A1000000000000000000001A /* LocalRecords.swift in Sources */,
+				A1000000000000000000001B /* InseeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -113,7 +128,10 @@
 		A10000000000000000000010 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (A10000000000000000000003 /* Assets.xcassets in Resources */,);
+			files = (
+				A10000000000000000000003 /* Assets.xcassets in Resources */,
+				A1000000000000000000001F /* insee-data in Resources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
