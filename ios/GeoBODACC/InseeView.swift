@@ -14,7 +14,7 @@ struct InseeView: View {
         let values: [String: Double?]
     }
 
-    private enum State {
+    private enum LoadState {
         case loading, loaded(Edition), missing, failed
     }
 
@@ -26,7 +26,7 @@ struct InseeView: View {
     }
 
     let commune: Commune
-    @State private var state = State.loading
+    @State private var state = LoadState.loading
 
     private let counts = [
         Metric(key: "population", name: "Population municipale"),
@@ -93,7 +93,7 @@ struct InseeView: View {
                      with: ["geo": "COM-\(code)+FE-1+METRO-1"])
     }
 
-    private func load() -> State {
+    private func load() -> LoadState {
         guard let department = commune.codeDepartement else { return .missing }
         do {
             let index = try resource(Index.self, named: "index")
