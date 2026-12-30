@@ -83,17 +83,9 @@ struct InseeSection: View {
         .task(id: commune.code) { state = load() }
     }
 
-    private var code: String {
-        guard let number = Int(commune.code) else { return commune.code }
-        if (75101...75120).contains(number) { return "75056" }
-        if (69381...69389).contains(number) { return "69123" }
-        if (13201...13216).contains(number) { return "13055" }
-        return commune.code
-    }
-
     private var source: URL {
         OpenData.url(URL(string: "https://www.insee.fr/fr/statistiques/1405599")!,
-                     with: ["geo": "COM-\(code)+FE-1+METRO-1"])
+                     with: ["geo": "COM-\(commune.parentCommuneCode)+FE-1+METRO-1"])
     }
 
     private func load() -> LoadState {
@@ -102,7 +94,7 @@ struct InseeSection: View {
             let index = try resource(Index.self, named: "index")
             guard index.departments.contains(department) else { return .missing }
             let rows = try resource([String: [Double?]].self, named: department)
-            guard let row = rows[code] else { return .missing }
+            guard let row = rows[commune.parentCommuneCode] else { return .missing }
             return .loaded(Edition(index: index, values: Dictionary(uniqueKeysWithValues: zip(index.columns, row))))
         } catch {
             return .failed

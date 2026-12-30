@@ -6,6 +6,7 @@ struct CommuneOverview: View {
 
     var body: some View {
         List {
+            CommuneIndicators(commune: commune)
             Section {
                 if let department = commune.codeDepartement {
                     LabeledContent("Département", value: department)

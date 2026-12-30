@@ -11,6 +11,14 @@ struct Commune: Codable, Identifiable, Hashable, Sendable {
     let centre: CommuneCentre?
 
     var id: String { code }
+
+    var parentCommuneCode: String {
+        guard let number = Int(code) else { return code }
+        if (75101...75120).contains(number) { return "75056" }
+        if (69381...69389).contains(number) { return "69123" }
+        if (13201...13216).contains(number) { return "13055" }
+        return code
+    }
 }
 
 struct CommuneCentre: Codable, Hashable, Sendable {
