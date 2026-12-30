@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct InseeView: View {
+struct InseeSection: View {
     private struct Index: Decodable {
         let year: Int
         let columns: [String]
@@ -42,41 +42,44 @@ struct InseeView: View {
     ]
 
     var body: some View {
-        List {
+        Section {
             switch state {
             case .loading:
                 ProgressView("Chargement des chiffres Insee…")
             case .loaded(let edition):
-                Section("\(commune.nom) · \(edition.index.year.formatted(.number.grouping(.never)))") {
-                    ForEach(counts, id: \.key) { metric in
-                        VStack(alignment: .leading, spacing: 5) {
-                            LabeledContent(metric.name, value: display(edition.values[metric.key] ?? nil))
-                            if let median = edition.index.medians[metric.key] {
-                                Text("Médiane des communes · \(display(median))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            if metric.key == "population", let rank = edition.values["populationRank"] ?? nil {
-                                Text("Plus peuplée que \(display(rank, unit: "%")) des autres communes couvertes")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                ForEach(counts, id: \.key) { metric in
+                    VStack(alignment: .leading, spacing: 5) {
+                        LabeledContent(metric.name, value: display(edition.values[metric.key] ?? nil))
+                        if let median = edition.index.medians[metric.key] {
+                            Text("Médiane des communes · \(display(median))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if metric.key == "population", let rank = edition.values["populationRank"] ?? nil {
+                            Text("Plus peuplée que \(display(rank, unit: "%")) des autres communes couvertes")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
                 ForEach(comparisons, id: \.key) { metric in
-                    Section(metric.name) {
-                        LabeledContent(commune.nom, value: display(edition.values[metric.key] ?? nil, unit: metric.unit))
-                        LabeledContent(metric.referenceLabel, value: display(edition.index.references[metric.key], unit: metric.unit))
+                    VStack(alignment: .leading, spacing: 5) {
+                        LabeledContent(metric.name, value: display(edition.values[metric.key] ?? nil, unit: metric.unit))
+                        Text("\(metric.referenceLabel) · \(display(edition.index.references[metric.key], unit: metric.unit))")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             case .missing:
-                ContentUnavailableView("Chiffres indisponibles pour cette commune", systemImage: "chart.bar.xaxis")
+                Text("Chiffres indisponibles pour cette commune.").foregroundStyle(.secondary)
             case .failed:
-                ContentUnavailableView("Les chiffres Insee sont indisponibles", systemImage: "exclamationmark.triangle")
+                Text("Les chiffres Insee sont indisponibles.").foregroundStyle(.secondary)
             }
             Link("Comparateur de territoires de l’Insee", destination: source)
+        } header: {
+            if case let .loaded(edition) = state {
+                Text("Chiffres Insee · \(edition.index.year.formatted(.number.grouping(.never)))")
+            } else {
+                Text("Chiffres Insee")
+            }
         }
-        .navigationTitle("Chiffres Insee")
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: commune.code) { state = load() }
     }
 

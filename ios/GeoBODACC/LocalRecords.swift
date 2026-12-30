@@ -90,19 +90,7 @@ struct PermitListView: View {
     private func detail(_ permit: Permit) -> some View {
         Form {
             Section(permit.kind.label) {
-                LabeledContent("Numéro", value: permit.number)
-                LabeledContent("Adresse", value: permit.address)
-                LabeledContent("Autorisation", value: recordDate(permit.authorized))
-                if let status = permit.status { LabeledContent("État", value: status.label) }
-                if let opened = permit.opened { LabeledContent("Ouverture", value: recordDate(opened)) }
-                if let completed = permit.completed { LabeledContent("Achèvement", value: recordDate(completed)) }
-                if let homes = permit.homes { LabeledContent("Logements créés", value: homes.formatted()) }
-                if let area = permit.area, area > 0 {
-                    LabeledContent("Superficie du terrain", value: "\(area.formatted()) m²")
-                }
-                if !permit.parcels.isEmpty {
-                    LabeledContent("Parcelles cadastrales", value: permit.parcels.joined(separator: " · "))
-                }
+                PermitFacts(permit: permit)
             }
             Section("Source") {
                 ForEach(permit.sources, id: \.self) { source in
@@ -115,9 +103,38 @@ struct PermitListView: View {
     }
 }
 
+struct PermitFacts: View {
+    let permit: Permit
+
+    var body: some View {
+        LabeledContent("Numéro", value: permit.number)
+        LabeledContent("Adresse", value: permit.address)
+        LabeledContent("Autorisation", value: recordDate(permit.authorized))
+        if let status = permit.status { LabeledContent("État", value: status.label) }
+        if let opened = permit.opened { LabeledContent("Ouverture", value: recordDate(opened)) }
+        if let completed = permit.completed { LabeledContent("Achèvement", value: recordDate(completed)) }
+        if let homes = permit.homes { LabeledContent("Logements créés", value: homes.formatted()) }
+        if let area = permit.area, area > 0 {
+            LabeledContent("Superficie du terrain", value: "\(area.formatted()) m²")
+        }
+        if !permit.parcels.isEmpty {
+            LabeledContent("Parcelles cadastrales", value: permit.parcels.joined(separator: " · "))
+        }
+    }
+}
+
 struct Permit: Identifiable {
-    enum Kind: String, CaseIterable {
+    enum Kind: String, CaseIterable, Sendable {
         case PC, DP, PA, PD
+
+        var symbol: String {
+            switch self {
+            case .PC: "house"
+            case .DP: "doc.text"
+            case .PA: "square.grid.2x2"
+            case .PD: "hammer"
+            }
+        }
 
         var label: String {
             switch self {
@@ -305,7 +322,12 @@ func recordDate(_ value: String) -> String {
 
 struct ContractListView: View {
     let commune: Commune
-    @State private var kind = Contract.Kind.tender
+    @State private var kind: Contract.Kind
+
+    init(commune: Commune, kind: Contract.Kind = .tender) {
+        self.commune = commune
+        _kind = State(initialValue: kind)
+    }
 
     var body: some View {
         List {
@@ -340,10 +362,7 @@ private struct ContractRows: View {
                     Form {
                         Section {
                             Text(record.title).font(.headline)
-                            LabeledContent(kind == .tender ? "Publication" : "Notification", value: recordDate(record.date))
-                            ForEach(record.facts, id: \.label) { fact in
-                                LabeledContent(fact.label, value: fact.value)
-                            }
+                            ContractFacts(record: record, kind: kind)
                         }
                         Section("Source") {
                             Link(kind == .tender ? "Avis officiel BOAMP" : "Données officielles DECP", destination: record.source)
@@ -406,7 +425,19 @@ private struct ContractRows: View {
     }
 }
 
-private struct Contract: Identifiable {
+struct ContractFacts: View {
+    let record: Contract
+    let kind: Contract.Kind
+
+    var body: some View {
+        LabeledContent(kind == .tender ? "Publication" : "Notification", value: recordDate(record.date))
+        ForEach(record.facts, id: \.label) { fact in
+            LabeledContent(fact.label, value: fact.value)
+        }
+    }
+}
+
+struct Contract: Identifiable {
     enum Kind: String, CaseIterable {
         case tender = "Avis de marché"
         case award = "Attribués"

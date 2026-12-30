@@ -5,9 +5,6 @@ struct CommuneMapView: View {
     private enum Layer: String, CaseIterable {
         case bodacc = "BODACC"
         case urbanisme = "Urbanisme"
-
-        var symbol: String { self == .bodacc ? "doc.text" : "building.2" }
-        var tint: Color { self == .bodacc ? .teal : .indigo }
     }
 
     private enum LoadState {
@@ -16,15 +13,17 @@ struct CommuneMapView: View {
 
     let commune: Commune?
     let region: MKCoordinateRegion?
+    let locationMessage: String?
     @State private var camera: MapCameraPosition
     @State private var layer = Layer.bodacc
     @State private var selected: String?
     @State private var loads: [Layer: LoadState] = [:]
     @State private var reload = 0
 
-    init(commune: Commune?, region: MKCoordinateRegion?) {
+    init(commune: Commune?, region: MKCoordinateRegion?, locationMessage: String?) {
         self.commune = commune
         self.region = region
+        self.locationMessage = locationMessage
         let france = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 46.5, longitude: 2.5),
                                         latitudinalMeters: 1_100_000, longitudinalMeters: 1_100_000)
         _camera = State(initialValue: .region(region ?? france))
@@ -39,8 +38,8 @@ struct CommuneMapView: View {
         Map(position: $camera, selection: $selected) {
             UserAnnotation()
             ForEach(pins) { pin in
-                Marker(pin.address.label, systemImage: layer.symbol, coordinate: pin.coordinate)
-                    .tint(layer.tint)
+                Marker(pin.address.label, systemImage: pin.style.symbol, coordinate: pin.coordinate)
+                    .tint(pin.style.tint)
                     .annotationTitles(.hidden)
                     .tag(pin.id)
             }
@@ -101,7 +100,7 @@ struct CommuneMapView: View {
                     }
                 }
             } else {
-                Text("Choisissez une commune pour afficher ses données.")
+                Text(locationMessage ?? "Choisissez une commune pour afficher ses données.")
                     .font(.footnote)
             }
         }
@@ -153,7 +152,8 @@ private struct MapPinDetails: View {
                     ForEach(pin.entries) { entry in
                         Link(destination: entry.source) {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(entry.title).font(.headline).foregroundStyle(.primary)
+                                Label(entry.title, systemImage: entry.style.symbol)
+                                    .font(.headline).foregroundStyle(.primary)
                                 Text(entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
                                 Text(recordDate(entry.date)).font(.caption).foregroundStyle(.secondary)
                                 Label(entry.linkLabel, systemImage: "arrow.up.right").font(.subheadline)
@@ -175,10 +175,38 @@ private struct MapPinDetails: View {
 }
 
 private enum MapDataset {
+    enum PinStyle: Equatable, Sendable {
+        case bodacc(Notice.Category)
+        case permit(Permit.Kind)
+        case mixed
+
+        var symbol: String {
+            switch self {
+            case .bodacc(let category): category.symbol
+            case .permit(let kind): kind.symbol
+            case .mixed: "square.stack"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .bodacc(.creation), .bodacc(.immatriculation): .teal
+            case .bodacc(.modification), .permit(.DP): .indigo
+            case .bodacc(.vente): .orange
+            case .bodacc(.collective), .permit(.PD): .red
+            case .bodacc(.conciliation): .purple
+            case .bodacc(.radiation), .bodacc(.dpc), .bodacc(.other), .mixed: .gray
+            case .permit(.PC): .blue
+            case .permit(.PA): .green
+            }
+        }
+    }
+
     struct Entry: Identifiable, Sendable {
         let id: String
         let title: String
         let subtitle: String
+        let style: PinStyle
         let date: String
         let linkLabel: String
         let source: URL
@@ -191,6 +219,10 @@ private enum MapDataset {
         let entries: [Entry]
 
         var id: String { address.key }
+        var style: PinStyle {
+            guard let first = entries.first?.style, entries.allSatisfy({ $0.style == first }) else { return .mixed }
+            return first
+        }
         var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
     }
 
@@ -223,7 +255,7 @@ private enum MapDataset {
         let entries = notices.flatMap { notice in
             notice.mapAddresses.map {
                 ($0, Entry(id: notice.id, title: notice.title, subtitle: notice.kind ?? notice.family ?? "Avis BODACC",
-                           date: formatter.string(from: notice.publicationDate),
+                           style: .bodacc(notice.category), date: formatter.string(from: notice.publicationDate),
                            linkLabel: "Avis officiel BODACC", source: notice.url))
             }
         }
@@ -236,7 +268,7 @@ private enum MapDataset {
             guard let address = permit.mapAddress, let source = permit.sources.first else { return nil }
             let subtitle = [permit.status?.label, permit.number].compactMap { $0 }.joined(separator: " · ")
             return (address, Entry(id: permit.id, title: permit.kind.label, subtitle: subtitle,
-                                   date: permit.authorized, linkLabel: "Dossier officiel Sitadel", source: source.url))
+                                   style: .permit(permit.kind), date: permit.authorized, linkLabel: "Dossier officiel Sitadel", source: source.url))
         }
         return try await locate(entries, partial: report.partial)
     }

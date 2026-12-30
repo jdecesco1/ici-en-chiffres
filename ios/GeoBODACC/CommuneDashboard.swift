@@ -5,40 +5,38 @@ import SwiftUI
 @MainActor
 struct CommuneDashboard: View {
     private enum Tab: Hashable { case commune, map }
-    private enum Topic: String, CaseIterable, Identifiable {
-        case bodacc = "BODACC"
-        case permits = "Urbanisme"
-        case contracts = "Marchés publics"
-        case insee = "Chiffres Insee"
-
-        var id: String { rawValue }
-
-        var icon: String {
-            switch self {
-            case .bodacc: "doc.text"
-            case .permits: "building.2"
-            case .contracts: "briefcase"
-            case .insee: "chart.bar.xaxis"
-            }
-        }
-    }
-
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("lastCommune") private var savedCommune = Data()
     @StateObject private var location = StartupLocation()
     @State private var commune: Commune?
     @State private var didStart = false
     @State private var showSearch = false
-    @State private var tab = Tab.commune
+    @State private var tab = Tab.map
 
     private let accent = Color(red: 0.08, green: 0.34, blue: 0.24)
 
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
+                CommuneMapView(commune: commune, region: commune.flatMap(mapRegion),
+                               locationMessage: location.state.message)
+                    .id(commune?.id)
+                    .navigationTitle("Carte")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
+                        }
+                    }
+            }
+            .tabItem { Label("Carte", systemImage: "map") }
+            .tag(Tab.map)
+
+            NavigationStack {
                 Group {
                     if let commune {
-                        overview(commune)
+                        CommuneOverview(commune: commune, locationMessage: location.state.message)
+                            .id(commune.id)
                     } else {
                         ContentUnavailableView {
                             Label("Choisir une commune", systemImage: "mappin.and.ellipse")
@@ -52,25 +50,11 @@ struct CommuneDashboard: View {
                         }
                     }
                 }
-                .navigationTitle("GéoBODACC")
+                .navigationTitle(commune?.nom ?? "GéoBODACC")
                 .toolbar { locationToolbar }
             }
             .tabItem { Label("Commune", systemImage: "house") }
             .tag(Tab.commune)
-
-            NavigationStack {
-                CommuneMapView(commune: commune, region: commune.flatMap(mapRegion))
-                    .id(commune?.id)
-                    .navigationTitle("Carte")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
-                        }
-                    }
-            }
-            .tabItem { Label("Carte", systemImage: "map") }
-            .tag(Tab.map)
         }
         .tint(accent)
         .environment(\.locale, Locale(identifier: "fr_FR"))
@@ -105,85 +89,11 @@ struct CommuneDashboard: View {
         }
     }
 
-    private func overview(_ commune: Commune) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(commune.nom)
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    if let message = location.state.message {
-                        Text(message)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                if let region = mapRegion(commune) {
-                    Button {
-                        tab = .map
-                    } label: {
-                        Map(initialPosition: .region(region), interactionModes: []) {
-                            UserAnnotation()
-                            Marker(commune.nom, coordinate: region.center)
-                        }
-                        .id(commune.code)
-                        .frame(height: 185)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Ouvrir la carte de \(commune.nom)")
-                }
-
-                let width: CGFloat = 142
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 12)], spacing: 12) {
-                    ForEach(Topic.allCases) { topic in
-                        NavigationLink {
-                            destination(topic, commune: commune)
-                                .id(commune.id)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Image(systemName: topic.icon)
-                                    .font(.title2)
-                                    .foregroundStyle(accent)
-                                Text(topic.rawValue)
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-                            .padding(14)
-                            .background(.background, in: RoundedRectangle(cornerRadius: 18))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 18).strokeBorder(.quaternary)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .padding(18)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-    }
-
     private func mapRegion(_ commune: Commune) -> MKCoordinateRegion? {
         guard let values = commune.centre?.coordinates, values.count > 1 else { return nil }
         let coordinate = CLLocationCoordinate2D(latitude: values[1], longitude: values[0])
         guard CLLocationCoordinate2DIsValid(coordinate) else { return nil }
         return MKCoordinateRegion(center: coordinate, latitudinalMeters: 8_000, longitudinalMeters: 8_000)
-    }
-
-    @ViewBuilder
-    private func destination(_ topic: Topic, commune: Commune) -> some View {
-        switch topic {
-        case .bodacc: BodaccView(commune: commune)
-        case .permits: PermitListView(commune: commune)
-        case .contracts: ContractListView(commune: commune)
-        case .insee: InseeView(commune: commune)
-        }
     }
 
     private func select(_ selection: Commune) {

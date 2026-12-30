@@ -1,10 +1,10 @@
 # GéoBODACC for iPhone
 
-Version 0.3.1 targets iOS 17 and later. The Commune tab provides a map preview, BODACC notices and company search, Sitadel planning authorizations, BOAMP and DECP public works contracts, and the project's bundled Insee figures.
+Version 0.4.0 targets iOS 17 and later. Carte is the startup tab. Commune displays Insee figures and recent BODACC, Sitadel, BOAMP and DECP records in an inline list, with published details and source links. Full lists and filters remain available from the relevant section.
 
 On app launch, GéoBODACC uses foreground location permission to resolve the current commune via API Géo. The device keeps the last commune and its public centre for the dashboard. Search by commune, postcode or address is available even when location access is disabled.
 
-The Carte tab shows the system location dot and a recenter control. Choose BODACC or Urbanisme to see recent published street addresses matched by IGN Géoplateforme. Each layer checks up to 30 distinct addresses, and pins open the records and official source links. The BODACC layer checks the first two pages of commune notices.
+The Carte tab shows the system location dot and a recenter control. Choose BODACC or Urbanisme to see recent published street addresses matched by IGN Géoplateforme. Each layer checks up to 30 distinct addresses, and pins use category icons and open the records and official source links. The BODACC layer checks the first two pages of commune notices.
 
 ## Run and export
 

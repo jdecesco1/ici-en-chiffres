@@ -119,12 +119,40 @@ struct CompanySearch: Hashable, Sendable {
 }
 
 struct Notice: Identifiable, Sendable {
+    enum Category: String, Sendable {
+        case creation, immatriculation, modification, radiation, vente, collective, conciliation, dpc, other
+
+        var symbol: String {
+            switch self {
+            case .creation: "plus"
+            case .immatriculation: "building.2"
+            case .modification: "pencil"
+            case .radiation: "minus.circle"
+            case .vente: "arrow.left.arrow.right"
+            case .collective: "exclamationmark.triangle"
+            case .conciliation: "person.2"
+            case .dpc: "chart.bar"
+            case .other: "doc.text"
+            }
+        }
+    }
+
+    struct Details: Sendable {
+        let offices: [String]
+        let activities: [String]
+        let judgment: String?
+        let judgmentDate: String?
+        let comments: [String]
+    }
+
     let id: String
     let publicationDate: Date
+    let category: Category
     let family: String?
     let kind: String?
     let names: [String]
     let mapAddresses: [PublishedAddress]
+    let details: Details?
     let url: URL
 
     var title: String { names.isEmpty ? "Avis \(id)" : names.joined(separator: " · ") }
@@ -184,7 +212,7 @@ struct BODACCClient: Sendable {
     }
 
     func notices(in commune: Commune?, search: CompanySearch? = nil, offset: Int = 0,
-                 asOf date: Date) async throws -> NoticePage {
+                 asOf date: Date, includeDetails: Bool = false) async throws -> NoticePage {
         let formatter = OpenData.dateFormatter()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = formatter.timeZone
@@ -208,8 +236,12 @@ struct BODACCClient: Sendable {
             guard !areas.isEmpty else { throw URLError(.cannotParseResponse) }
             filters.append("ville = \(OpenData.literal(commune.nom)) AND (\(areas.joined(separator: " OR ")))")
         }
-        let baseColumns = "id,dateparution,familleavis_lib,typeavis_lib,listepersonnes"
+        var columns = "id,dateparution,familleavis,familleavis_lib,typeavis_lib,listepersonnes"
+        if includeDetails {
+            columns += ",listeetablissements,acte,jugement,modificationsgenerales,divers"
+        }
         if let search {
+            columns += ",listeprecedentexploitant,listeprecedentproprietaire"
             if let siren = search.siren {
                 filters.append("registre = \(OpenData.literal(siren))")
             } else {
@@ -220,7 +252,7 @@ struct BODACCClient: Sendable {
         }
         let url = URL(string: "https://www.bodacc.fr/api/explore/v2.1/catalog/datasets/annonces-commerciales/records")!
         let response = try await OpenData.get(NoticeResponse.self, from: url, with: [
-            "select": search == nil ? baseColumns : baseColumns + ",listeprecedentexploitant,listeprecedentproprietaire",
+            "select": columns,
             "where": filters.joined(separator: " AND "),
             "order_by": "dateparution desc, id desc",
             "offset": String(offset),
@@ -234,9 +266,10 @@ struct BODACCClient: Sendable {
             var seen: Set<String> = []
             let names = people.map(\.name).filter { !$0.isEmpty && seen.insert($0).inserted }
             if search != nil && names.isEmpty { return nil }
-            return Notice(id: row.id, publicationDate: date, family: row.familleavis_lib,
+            let category = Notice.Category(rawValue: row.familleavis ?? "") ?? .other
+            return Notice(id: row.id, publicationDate: date, category: category, family: row.familleavis_lib,
                           kind: row.typeavis_lib, names: names, mapAddresses: people.compactMap { $0.office?.address },
-                          url: url)
+                          details: includeDetails ? row.details(people: people) : nil, url: url)
         }
 
         let next = offset + response.results.count
@@ -300,17 +333,52 @@ private struct NoticeResponse: Decodable {
 private struct NoticeRecord: Decodable {
     let id: String
     let dateparution: String
+    let familleavis: String?
     let familleavis_lib: String?
     let typeavis_lib: String?
     let listepersonnes: String?
     let listeprecedentexploitant: String?
     let listeprecedentproprietaire: String?
+    let listeetablissements: String?
+    let acte: String?
+    let jugement: String?
+    let modificationsgenerales: String?
+    let divers: String?
 
     var officialURL: URL? {
         guard id.range(of: #"^[A-Z][0-9]{9,15}$"#, options: .regularExpression) != nil else { return nil }
         var components = URLComponents(string: "https://www.bodacc.fr/pages/annonces-commerciales-detail/")!
         components.queryItems = [URLQueryItem(name: "q.id", value: "id:\(id)")]
         return components.url
+    }
+
+    func details(people: [NoticePeople.Person]) -> Notice.Details {
+        func object(_ raw: String?) -> [String: Any] {
+            guard let raw else { return [:] }
+            return (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] ?? [:]
+        }
+
+        func unique(_ values: [String?]) -> [String] {
+            var seen: Set<String> = []
+            return values.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && seen.insert($0).inserted }
+        }
+
+        let offices = unique(people.map { $0.office?.label })
+        let establishments = object(listeetablissements)["etablissement"]
+        let sites = (establishments as? [[String: Any]]) ?? (establishments as? [String: Any]).map { [$0] } ?? []
+        let activities = unique(people.map(\.activity) + sites.map { $0["activite"] as? String })
+        let judgment = object(jugement)
+        let action = object(acte)
+        let sale = action["vente"] as? [String: Any]
+        let comments = unique([
+            action["descriptif"] as? String, sale?["opposition"] as? String,
+            object(modificationsgenerales)["descriptif"] as? String,
+            object(divers)["descriptif"] as? String, judgment["complementJugement"] as? String
+        ])
+        return Notice.Details(offices: offices, activities: activities,
+                              judgment: (judgment["nature"] as? String) ?? (judgment["famille"] as? String),
+                              judgmentDate: judgment["date"] as? String, comments: comments)
     }
 
     func people(matching search: CompanySearch?) -> [NoticePeople.Person] {
@@ -336,6 +404,13 @@ struct NoticePeople: Decodable {
             let nomVoie: String?
             let codePostal: String?
             let ville: String?
+            let complGeographique: String?
+
+            var label: String {
+                [numeroVoie, typeVoie, nomVoie, complGeographique, codePostal, ville]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }.joined(separator: " ")
+            }
 
             var address: PublishedAddress? {
                 guard let nomVoie, !nomVoie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -348,10 +423,12 @@ struct NoticePeople: Decodable {
         let prenom: String?
         let nom: String?
         let numeroImmatriculation: Registration?
+        let activity: String?
         let office: Office?
 
         private enum CodingKeys: String, CodingKey {
             case denomination, prenom, nom, numeroImmatriculation
+            case activity = "activite"
             case office = "adresseSiegeSocial"
         }
 
@@ -361,6 +438,7 @@ struct NoticePeople: Decodable {
             prenom = try container.decodeIfPresent(String.self, forKey: .prenom)
             nom = try container.decodeIfPresent(String.self, forKey: .nom)
             numeroImmatriculation = try container.decodeIfPresent(Registration.self, forKey: .numeroImmatriculation)
+            activity = try? container.decodeIfPresent(String.self, forKey: .activity)
             office = try? container.decodeIfPresent(Office.self, forKey: .office)
         }
 
