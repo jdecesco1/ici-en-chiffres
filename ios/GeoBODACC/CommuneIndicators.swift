@@ -8,6 +8,7 @@ struct CommuneIndicators: View {
         pollen
         water
         property
+        CrimeStatisticsSection(commune: commune)
     }
 
     private var pollen: some View {
@@ -186,7 +187,7 @@ private struct WaterNetworkReading: View {
     }
 }
 
-private struct IndicatorSection<Value, Content: View, Source: View>: View {
+struct IndicatorSection<Value, Content: View, Source: View>: View {
     private enum LoadState {
         case loading, available(Value), failed
     }

@@ -16,6 +16,8 @@
 		A10000000000000000000021 /* CommuneMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* CommuneMapView.swift */; };
 		A10000000000000000000023 /* CommuneOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* CommuneOverview.swift */; };
 		A10000000000000000000025 /* CommuneIndicators.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* CommuneIndicators.swift */; };
+		A10000000000000000000027 /* CrimeStatisticsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* CrimeStatisticsSection.swift */; };
+		A10000000000000000000029 /* violences-data in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* violences-data */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,6 +33,8 @@
 		A10000000000000000000022 /* CommuneMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuneMapView.swift; sourceTree = "<group>"; };
 		A10000000000000000000024 /* CommuneOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuneOverview.swift; sourceTree = "<group>"; };
 		A10000000000000000000026 /* CommuneIndicators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommuneIndicators.swift; sourceTree = "<group>"; };
+		A10000000000000000000028 /* CrimeStatisticsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrimeStatisticsSection.swift; sourceTree = "<group>"; };
+		A1000000000000000000002A /* violences-data */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "violences-data"; path = "../dist/violences-data"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -52,9 +56,11 @@
 				A10000000000000000000022 /* CommuneMapView.swift */,
 				A10000000000000000000024 /* CommuneOverview.swift */,
 				A10000000000000000000026 /* CommuneIndicators.swift */,
+				A10000000000000000000028 /* CrimeStatisticsSection.swift */,
 				A1000000000000000000001D /* LocalRecords.swift */,
 				A1000000000000000000001E /* InseeView.swift */,
 				A10000000000000000000020 /* insee-data */,
+				A1000000000000000000002A /* violences-data */,
 				A10000000000000000000006 /* Assets.xcassets */,
 			);
 			path = GeoBODACC;
@@ -120,6 +126,7 @@
 				A10000000000000000000021 /* CommuneMapView.swift in Sources */,
 				A10000000000000000000023 /* CommuneOverview.swift in Sources */,
 				A10000000000000000000025 /* CommuneIndicators.swift in Sources */,
+				A10000000000000000000027 /* CrimeStatisticsSection.swift in Sources */,
 				A1000000000000000000001A /* LocalRecords.swift in Sources */,
 				A1000000000000000000001B /* InseeView.swift in Sources */,
 			);
@@ -143,6 +150,7 @@
 			files = (
 				A10000000000000000000003 /* Assets.xcassets in Resources */,
 				A1000000000000000000001F /* insee-data in Resources */,
+				A10000000000000000000029 /* violences-data in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
