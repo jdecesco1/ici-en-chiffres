@@ -1,0 +1,291 @@
+import MapKit
+import SwiftUI
+
+struct CommuneMapView: View {
+    private enum Layer: String, CaseIterable {
+        case bodacc = "BODACC"
+        case urbanisme = "Urbanisme"
+
+        var symbol: String { self == .bodacc ? "doc.text" : "building.2" }
+        var tint: Color { self == .bodacc ? .teal : .indigo }
+    }
+
+    private enum LoadState {
+        case loading, loaded(MapDataset.Result), failed
+    }
+
+    let commune: Commune?
+    let region: MKCoordinateRegion?
+    @State private var camera: MapCameraPosition
+    @State private var layer = Layer.bodacc
+    @State private var selected: String?
+    @State private var loads: [Layer: LoadState] = [:]
+    @State private var reload = 0
+
+    init(commune: Commune?, region: MKCoordinateRegion?) {
+        self.commune = commune
+        self.region = region
+        let france = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 46.5, longitude: 2.5),
+                                        latitudinalMeters: 1_100_000, longitudinalMeters: 1_100_000)
+        _camera = State(initialValue: .region(region ?? france))
+    }
+
+    private var pins: [MapDataset.Pin] {
+        guard case let .loaded(data) = loads[layer] else { return [] }
+        return data.pins
+    }
+
+    var body: some View {
+        Map(position: $camera, selection: $selected) {
+            UserAnnotation()
+            ForEach(pins) { pin in
+                Marker(pin.address.label, systemImage: layer.symbol, coordinate: pin.coordinate)
+                    .tint(layer.tint)
+                    .annotationTitles(.hidden)
+                    .tag(pin.id)
+            }
+        }
+        .mapControls {
+            MapUserLocationButton()
+            MapCompass()
+            MapScaleView()
+        }
+        .safeAreaInset(edge: .top, spacing: 0) { layerControls }
+        .toolbar {
+            if let region {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Recentrer la commune", systemImage: "scope") {
+                        camera = .region(region)
+                    }
+                }
+            }
+        }
+        .sheet(item: Binding(get: { pins.first { $0.id == selected } },
+                             set: { selected = $0?.id })) { pin in
+            MapPinDetails(pin: pin)
+                .presentationDetents([.medium, .large])
+        }
+        .onChange(of: layer) { _, _ in selected = nil }
+        .task(id: Request(layer: layer, reload: reload)) {
+            await load(layer)
+        }
+    }
+
+    private var layerControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let commune {
+                Text(commune.nom).font(.headline)
+                Picker("Données cartographiées", selection: $layer) {
+                    ForEach(Layer.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+
+                switch loads[layer] {
+                case .loading, nil:
+                    ProgressView("Recherche des adresses…")
+                        .font(.footnote)
+                case .failed:
+                    HStack {
+                        Text("Données cartographiques indisponibles.")
+                        Spacer()
+                        Button("Réessayer") { retry() }
+                    }
+                    .font(.footnote)
+                case .loaded(let data):
+                    Text(summary(data))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if data.partial {
+                        Button("Certaines adresses sont indisponibles. Réessayer") { retry() }
+                            .font(.footnote)
+                    }
+                }
+            } else {
+                Text("Choisissez une commune pour afficher ses données.")
+                    .font(.footnote)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func summary(_ data: MapDataset.Result) -> String {
+        if data.pins.isEmpty { return "Aucune adresse récente localisée." }
+        let count = data.pins.count
+        return count == 1 ? "1 adresse récente localisée" : "\(count) adresses récentes localisées"
+    }
+
+    private func retry() {
+        loads[layer] = nil
+        reload += 1
+    }
+
+    private func load(_ layer: Layer) async {
+        guard let commune else { return }
+        if case .loaded = loads[layer] { return }
+        loads[layer] = .loading
+        do {
+            let result = try await (layer == .bodacc ? MapDataset.bodacc(in: commune) : MapDataset.permits(in: commune))
+            try Task.checkCancellation()
+            loads[layer] = .loaded(result)
+        } catch {
+            if !Task.isCancelled { loads[layer] = .failed }
+        }
+    }
+
+    private struct Request: Hashable {
+        let layer: Layer
+        let reload: Int
+    }
+}
+
+private struct MapPinDetails: View {
+    let pin: MapDataset.Pin
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section(pin.address.label) {
+                    ForEach(pin.entries) { entry in
+                        Link(destination: entry.source) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(entry.title).font(.headline).foregroundStyle(.primary)
+                                Text(entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                Text(recordDate(entry.date)).font(.caption).foregroundStyle(.secondary)
+                                Label(entry.linkLabel, systemImage: "arrow.up.right").font(.subheadline)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Publications à cette adresse")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fermer") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private enum MapDataset {
+    struct Entry: Identifiable, Sendable {
+        let id: String
+        let title: String
+        let subtitle: String
+        let date: String
+        let linkLabel: String
+        let source: URL
+    }
+
+    struct Pin: Identifiable, Sendable {
+        let address: PublishedAddress
+        let latitude: Double
+        let longitude: Double
+        let entries: [Entry]
+
+        var id: String { address.key }
+        var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+    }
+
+    struct Result: Sendable {
+        let pins: [Pin]
+        let partial: Bool
+    }
+
+    private struct AddressGroup: Sendable {
+        let address: PublishedAddress
+        var entries: [Entry]
+    }
+
+    static func bodacc(in commune: Commune) async throws -> Result {
+        let client = BODACCClient()
+        let asOf = Date()
+        let first = try await client.notices(in: commune, asOf: asOf)
+        var notices = first.notices
+        var partial = false
+        if let offset = first.nextOffset {
+            do {
+                let more = try await client.notices(in: commune, offset: offset, asOf: asOf)
+                notices.append(contentsOf: more.notices)
+            } catch {
+                try Task.checkCancellation()
+                partial = true
+            }
+        }
+        let formatter = OpenData.dateFormatter()
+        let entries = notices.flatMap { notice in
+            notice.mapAddresses.map {
+                ($0, Entry(id: notice.id, title: notice.title, subtitle: notice.kind ?? notice.family ?? "Avis BODACC",
+                           date: formatter.string(from: notice.publicationDate),
+                           linkLabel: "Avis officiel BODACC", source: notice.url))
+            }
+        }
+        return try await locate(entries, partial: partial)
+    }
+
+    static func permits(in commune: Commune) async throws -> Result {
+        let report = try await Permit.load(for: commune)
+        let entries = report.records.compactMap { permit -> (PublishedAddress, Entry)? in
+            guard let address = permit.mapAddress, let source = permit.sources.first else { return nil }
+            let subtitle = [permit.status?.label, permit.number].compactMap { $0 }.joined(separator: " · ")
+            return (address, Entry(id: permit.id, title: permit.kind.label, subtitle: subtitle,
+                                   date: permit.authorized, linkLabel: "Dossier officiel Sitadel", source: source.url))
+        }
+        return try await locate(entries, partial: report.partial)
+    }
+
+    private static func locate(_ entries: [(PublishedAddress, Entry)], partial: Bool) async throws -> Result {
+        var addresses: [AddressGroup] = []
+        var indexes: [String: Int] = [:]
+        for (address, entry) in entries {
+            if let index = indexes[address.key] {
+                if !addresses[index].entries.contains(where: { $0.id == entry.id }) {
+                    addresses[index].entries.append(entry)
+                }
+            } else if addresses.count < 30 {
+                indexes[address.key] = addresses.count
+                addresses.append(AddressGroup(address: address, entries: [entry]))
+            }
+        }
+
+        let client = BODACCClient()
+        var pins: [Pin] = []
+        var incomplete = partial
+        var resolvedRequests = 0
+        for start in stride(from: 0, to: addresses.count, by: 4) {
+            try Task.checkCancellation()
+            let batch = addresses[start..<min(start + 4, addresses.count)]
+            await withTaskGroup(of: (Pin?, Bool).self) { tasks in
+                for group in batch {
+                    tasks.addTask {
+                        do {
+                            guard let point = try await client.coordinate(for: group.address),
+                                  point.coordinates.count >= 2 else { return (nil, false) }
+                            let coordinate = CLLocationCoordinate2D(latitude: point.coordinates[1],
+                                                                    longitude: point.coordinates[0])
+                            guard CLLocationCoordinate2DIsValid(coordinate) else { return (nil, false) }
+                            return (Pin(address: group.address, latitude: coordinate.latitude,
+                                        longitude: coordinate.longitude, entries: group.entries), false)
+                        } catch {
+                            return (nil, true)
+                        }
+                    }
+                }
+                for await (pin, failed) in tasks {
+                    if let pin { pins.append(pin) }
+                    if failed { incomplete = true } else { resolvedRequests += 1 }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        if !addresses.isEmpty && resolvedRequests == 0 { throw URLError(.badServerResponse) }
+        return Result(pins: pins.sorted { $0.id < $1.id }, partial: incomplete)
+    }
+}

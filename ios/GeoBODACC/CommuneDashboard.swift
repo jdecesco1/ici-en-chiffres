@@ -59,20 +59,15 @@ struct CommuneDashboard: View {
             .tag(Tab.commune)
 
             NavigationStack {
-                Group {
-                    if let commune, let region = mapRegion(commune) {
-                        Map(initialPosition: .region(region)) {
-                            Marker(commune.nom, coordinate: region.center)
+                CommuneMapView(commune: commune, region: commune.flatMap(mapRegion))
+                    .id(commune?.id)
+                    .navigationTitle("Carte")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
                         }
-                        .id(commune.code)
-                    } else {
-                        ContentUnavailableView("Carte indisponible", systemImage: "map",
-                                               description: Text("Choisissez une commune pour ouvrir la carte."))
                     }
-                }
-                .navigationTitle("Carte")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { locationToolbar }
             }
             .tabItem { Label("Carte", systemImage: "map") }
             .tag(Tab.map)
@@ -152,6 +147,7 @@ struct CommuneDashboard: View {
                         tab = .map
                     } label: {
                         Map(initialPosition: .region(region), interactionModes: []) {
+                            UserAnnotation()
                             Marker(commune.nom, coordinate: region.center)
                         }
                         .id(commune.code)

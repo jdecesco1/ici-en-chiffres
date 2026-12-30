@@ -115,7 +115,7 @@ struct PermitListView: View {
     }
 }
 
-private struct Permit: Identifiable {
+struct Permit: Identifiable {
     enum Kind: String, CaseIterable {
         case PC, DP, PA, PD
 
@@ -154,6 +154,7 @@ private struct Permit: Identifiable {
     let opened: String?
     let completed: String?
     let address: String
+    var mapAddress: PublishedAddress?
     let homes: Int?
     let area: Double?
     let parcels: [String]
@@ -208,6 +209,7 @@ private struct Permit: Identifiable {
                 for row in rows {
                     if var existing = permits[row.id] {
                         existing.sources.append(contentsOf: row.sources)
+                        existing.mapAddress = existing.mapAddress ?? row.mapAddress
                         permits[row.id] = existing
                     } else {
                         permits[row.id] = row
@@ -232,7 +234,7 @@ private struct Permit: Identifiable {
         let statusKey = "ETAT_\(key)"
         let parcelKeys = (1...25).flatMap { ["SEC_CADASTRE\($0)", "NUM_CADASTRE\($0)"] }
         var columns = [numberKey, statusKey, dateKey, "ADR_NUM_TER", "ADR_LIBVOIE_TER",
-                       "ADR_LIEUDIT_TER", "ADR_CODPOST_TER", "SUPERFICIE_TERRAIN"] + parcelKeys
+                       "ADR_LIEUDIT_TER", "ADR_CODPOST_TER", "ADR_LOCALITE_TER", "SUPERFICIE_TERRAIN"] + parcelKeys
         if key == "DAU" { columns.append("TYPE_DAU") }
         if resource.id == resources[0].id { columns.append("NB_LGT_TOT_CREES") }
         if key != "PD" { columns.append(contentsOf: ["DATE_REELLE_DOC", "DATE_REELLE_DAACT"]) }
@@ -252,6 +254,9 @@ private struct Permit: Identifiable {
                 .compactMap { $0 }.joined(separator: " ")
             let address = [street, value("ADR_CODPOST_TER") ?? "", commune.nom]
                 .filter { !$0.isEmpty }.joined(separator: " ")
+            let mapAddress = PublishedAddress(number: value("ADR_NUM_TER"), street: value("ADR_LIBVOIE_TER"),
+                                              postcode: value("ADR_CODPOST_TER"),
+                                              town: value("ADR_LOCALITE_TER") ?? commune.nom)
             var sourceParams = criteria
             sourceParams[numberKey] = "eq:\(number)"
             if key == "DAU" { sourceParams["TYPE_DAU"] = "eq:\(kind.rawValue)" }
@@ -265,7 +270,7 @@ private struct Permit: Identifiable {
             }
             return Permit(number: number, kind: kind, status: value(statusKey).flatMap(Int.init).flatMap(Status.init),
                           authorized: date, opened: value("DATE_REELLE_DOC"), completed: value("DATE_REELLE_DAACT"),
-                          address: address, homes: value("NB_LGT_TOT_CREES").flatMap(Int.init),
+                          address: address, mapAddress: mapAddress, homes: value("NB_LGT_TOT_CREES").flatMap(Int.init),
                           area: value("SUPERFICIE_TERRAIN").flatMap(Double.init), parcels: parcels, sources: [source])
         }
     }
@@ -289,7 +294,7 @@ private struct Permit: Identifiable {
     }
 }
 
-private func recordDate(_ value: String) -> String {
+func recordDate(_ value: String) -> String {
     let day = String(value.prefix(10))
     guard let date = OpenData.dateFormatter().date(from: day) else { return day }
     let formatter = OpenData.dateFormatter()

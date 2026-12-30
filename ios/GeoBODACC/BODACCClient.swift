@@ -22,14 +22,70 @@ struct AddressResult: Decodable, Identifiable, Sendable {
         let id: String
         let label: String
         let citycode: String
+        let city: String?
+        let oldcity: String?
+        let district: String?
+        let housenumber: String?
+        let postcode: String?
+        let score: Double?
+        let type: String?
     }
 
     let properties: Properties
+    let geometry: CommuneCentre?
     var id: String { properties.id }
 }
 
 private struct AddressResponse: Decodable {
     let features: [AddressResult]
+}
+
+struct PublishedAddress: Hashable, Sendable {
+    let number: String
+    let street: String
+    let postcode: String
+    let town: String
+
+    init?(number: String?, street: String?, postcode: String?, town: String?) {
+        guard let number = Self.cleaned(number), number.rangeOfCharacter(from: .decimalDigits) != nil,
+              let street = Self.cleaned(street),
+              let postcode = Self.cleaned(postcode),
+              postcode.range(of: #"^[0-9]{5}$"#, options: .regularExpression) != nil,
+              let town = Self.cleaned(town) else { return nil }
+        self.number = number
+        self.street = street
+        self.postcode = postcode
+        self.town = town
+    }
+
+    var label: String { "\(number) \(street), \(postcode) \(town)" }
+    var key: String { [number, street, postcode, townKey(town)].map(Self.normalize).joined(separator: "|") }
+
+    func matches(_ candidate: AddressResult.Properties) -> Bool {
+        guard candidate.type == "housenumber", candidate.postcode == postcode, (candidate.score ?? 0) >= 0.72,
+              let houseNumber = candidate.housenumber, Self.normalize(houseNumber) == Self.normalize(number) else {
+            return false
+        }
+        let expected = townKey(town)
+        return [candidate.city, candidate.oldcity, candidate.district].compactMap { $0 }
+            .contains { townKey($0) == expected }
+    }
+
+    private func townKey(_ value: String) -> String {
+        Self.normalize(value.replacingOccurrences(of: #"(?i)\bcedex\b.*$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)^(Paris|Lyon|Marseille)\s+\d{1,2}(?:e|ème|eme|er)?\b.*$"#,
+                                  with: "$1", options: .regularExpression))
+    }
+
+    private static func cleaned(_ value: String?) -> String? {
+        let cleaned = value?.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") ?? ""
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    private static func normalize(_ input: String) -> String {
+        input.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
+            .filter { $0.isLetter || $0.isNumber }
+    }
 }
 
 struct CompanySearch: Hashable, Sendable {
@@ -68,6 +124,7 @@ struct Notice: Identifiable, Sendable {
     let family: String?
     let kind: String?
     let names: [String]
+    let mapAddresses: [PublishedAddress]
     let url: URL
 
     var title: String { names.isEmpty ? "Avis \(id)" : names.joined(separator: " · ") }
@@ -111,9 +168,19 @@ struct BODACCClient: Sendable {
     }
 
     func addresses(matching term: String) async throws -> [AddressResult] {
+        try await geocode(["q": term, "limit": "10"])
+    }
+
+    func coordinate(for address: PublishedAddress) async throws -> CommuneCentre? {
+        let matches = try await geocode([
+            "q": address.label, "limit": "3", "type": "housenumber", "postcode": address.postcode
+        ])
+        return matches.first(where: { address.matches($0.properties) })?.geometry
+    }
+
+    private func geocode(_ parameters: [String: String]) async throws -> [AddressResult] {
         let url = URL(string: "https://data.geopf.fr/geocodage/search")!
-        let result = try await OpenData.get(AddressResponse.self, from: url, with: ["q": term, "limit": "10"])
-        return result.features
+        return try await OpenData.get(AddressResponse.self, from: url, with: parameters).features
     }
 
     func notices(in commune: Commune?, search: CompanySearch? = nil, offset: Int = 0,
@@ -163,10 +230,13 @@ struct BODACCClient: Sendable {
         let notices = response.results.compactMap { row -> Notice? in
             guard let date = formatter.date(from: row.dateparution),
                   let url = row.officialURL else { return nil }
-            let names = row.names(matching: search)
+            let people = row.people(matching: search)
+            var seen: Set<String> = []
+            let names = people.map(\.name).filter { !$0.isEmpty && seen.insert($0).inserted }
             if search != nil && names.isEmpty { return nil }
             return Notice(id: row.id, publicationDate: date, family: row.familleavis_lib,
-                          kind: row.typeavis_lib, names: names, url: url)
+                          kind: row.typeavis_lib, names: names, mapAddresses: people.compactMap { $0.office?.address },
+                          url: url)
         }
 
         let next = offset + response.results.count
@@ -243,7 +313,7 @@ private struct NoticeRecord: Decodable {
         return components.url
     }
 
-    func names(matching search: CompanySearch?) -> [String] {
+    func people(matching search: CompanySearch?) -> [NoticePeople.Person] {
         var data = [listepersonnes]
         if search != nil {
             data.append(contentsOf: [listeprecedentexploitant, listeprecedentproprietaire])
@@ -251,9 +321,7 @@ private struct NoticeRecord: Decodable {
         let people = data.compactMap { $0 }.flatMap { raw in
             (try? JSONDecoder().decode(NoticePeople.self, from: Data(raw.utf8)))?.personne ?? []
         }
-        var seen = Set<String>()
-        return people.filter { search?.matches($0) ?? true }.map(\.name)
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        return people.filter { search?.matches($0) ?? true }
     }
 }
 
@@ -262,10 +330,39 @@ struct NoticePeople: Decodable {
         struct Registration: Decodable {
             let numeroIdentification: String?
         }
+        struct Office: Decodable {
+            let numeroVoie: String?
+            let typeVoie: String?
+            let nomVoie: String?
+            let codePostal: String?
+            let ville: String?
+
+            var address: PublishedAddress? {
+                guard let nomVoie, !nomVoie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+                let street = [typeVoie, nomVoie].compactMap { $0 }.joined(separator: " ")
+                return PublishedAddress(number: numeroVoie, street: street, postcode: codePostal, town: ville)
+            }
+        }
+
         let denomination: String?
         let prenom: String?
         let nom: String?
         let numeroImmatriculation: Registration?
+        let office: Office?
+
+        private enum CodingKeys: String, CodingKey {
+            case denomination, prenom, nom, numeroImmatriculation
+            case office = "adresseSiegeSocial"
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            denomination = try container.decodeIfPresent(String.self, forKey: .denomination)
+            prenom = try container.decodeIfPresent(String.self, forKey: .prenom)
+            nom = try container.decodeIfPresent(String.self, forKey: .nom)
+            numeroImmatriculation = try container.decodeIfPresent(Registration.self, forKey: .numeroImmatriculation)
+            office = try? container.decodeIfPresent(Office.self, forKey: .office)
+        }
 
         var name: String {
             let company = denomination?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
