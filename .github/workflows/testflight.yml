@@ -1,0 +1,132 @@
+name: Upload GéoBODACC to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: Unused build number for the current marketing version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geobodacc-testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    environment: TestFlight
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Sign, export and upload
+        shell: bash
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          APPLE_DISTRIBUTION_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
+          APPLE_DISTRIBUTION_P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          bundle_id=com.castelstudio.geobodacc
+          for name in APPLE_DISTRIBUTION_P12_BASE64 APPLE_DISTRIBUTION_P12_PASSWORD APPLE_PROVISIONING_PROFILE_BASE64 ASC_API_KEY_BASE64 ASC_KEY_ID ASC_ISSUER_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing TestFlight environment secret $name."
+              exit 1
+            fi
+          done
+          if [[ ! "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ || ! "$ASC_KEY_ID" =~ ^[A-Z0-9]+$ ]]; then
+            echo "::error::Check the numeric build number and App Store Connect key ID."
+            exit 1
+          fi
+          xcode_version="$(xcodebuild -version | awk 'NR == 1 {print $2}')"
+          if [[ "${xcode_version%%.*}" -lt 26 ]]; then
+            echo "::error::This upload requires Xcode 26 or later."
+            exit 1
+          fi
+
+          umask 077
+          workspace="$PWD"
+          staging="$(mktemp -d "$RUNNER_TEMP/geobodacc-testflight.XXXXXX")"
+          keychain="$staging/signing.keychain-db"
+          installed_profile=""
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            if [[ -n "$installed_profile" ]]; then rm -- "$installed_profile"; fi
+            find "$staging" -depth -delete
+          }
+          trap cleanup EXIT
+
+          printf '%s' "$APPLE_DISTRIBUTION_P12_BASE64" | base64 -D > "$staging/distribution.p12"
+          printf '%s' "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -D > "$staging/distribution.mobileprovision"
+          mkdir "$staging/private_keys"
+          printf '%s' "$ASC_API_KEY_BASE64" | base64 -D > "$staging/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+
+          security cms -D -i "$staging/distribution.mobileprovision" > "$staging/profile.plist"
+          plist=/usr/libexec/PlistBuddy
+          profile_uuid="$("$plist" -c 'Print :UUID' "$staging/profile.plist")"
+          team_id="$("$plist" -c 'Print :TeamIdentifier:0' "$staging/profile.plist")"
+          app_id="$("$plist" -c 'Print :Entitlements:application-identifier' "$staging/profile.plist")"
+          debug_allowed="$("$plist" -c 'Print :Entitlements:get-task-allow' "$staging/profile.plist")"
+          if [[ ! "$profile_uuid" =~ ^[0-9A-Fa-f-]{36}$ || ! "$team_id" =~ ^[A-Z0-9]{10}$ ||
+                "$app_id" != "$team_id.$bundle_id" || "$debug_allowed" != false ]] ||
+             "$plist" -c 'Print :ProvisionedDevices' "$staging/profile.plist" >/dev/null 2>&1 ||
+             [[ "$("$plist" -c 'Print :ProvisionsAllDevices' "$staging/profile.plist" 2>/dev/null || true)" == true ]]; then
+            echo "::error::Use an App Store Connect distribution profile for $bundle_id."
+            exit 1
+          fi
+
+          keychain_password="$(openssl rand -base64 32)"
+          echo "::add-mask::$keychain_password"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$staging/distribution.p12" -P "$APPLE_DISTRIBUTION_P12_PASSWORD" -k "$keychain" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          installed_profile="$profiles/$profile_uuid.mobileprovision"
+          cp "$staging/distribution.mobileprovision" "$installed_profile"
+
+          xcodebuild archive \
+            -project "$workspace/ios/GeoBODACC.xcodeproj" -scheme GeoBODACC \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$staging/GeoBODACC.xcarchive" \
+            "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" "DEVELOPMENT_TEAM=$team_id" \
+            CODE_SIGN_STYLE=Manual 'CODE_SIGN_IDENTITY=Apple Distribution' \
+            "PROVISIONING_PROFILE_SPECIFIER=$profile_uuid"
+
+          cat > "$staging/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>teamID</key><string>$team_id</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>provisioningProfiles</key>
+            <dict><key>$bundle_id</key><string>$profile_uuid</string></dict>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive -archivePath "$staging/GeoBODACC.xcarchive" \
+            -exportPath "$staging/export" -exportOptionsPlist "$staging/ExportOptions.plist"
+          ipa="$staging/export/GeoBODACC.ipa"
+          test -s "$ipa"
+          cd "$staging"
+          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
