@@ -1,6 +1,6 @@
 # GéoBODACC for iPhone
 
-Version 0.3.0 targets iOS 17 and later. The commune dashboard provides an interactive map, BODACC notices and company search, Sitadel planning authorizations, BOAMP and DECP public works contracts, and the project's bundled Insee figures.
+Version 0.3.1 targets iOS 17 and later. The Commune tab provides a map preview, BODACC notices and company search, Sitadel planning authorizations, BOAMP and DECP public works contracts, and the project's bundled Insee figures.
 
 On app launch, GéoBODACC uses foreground location permission to resolve the current commune via API Géo. The device keeps the last commune and its public centre for the dashboard. Search by commune, postcode or address is available even when location access is disabled.
 

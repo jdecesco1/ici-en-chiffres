@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor
 struct CommuneDashboard: View {
-    private enum Tab: Hashable { case commune, map, data }
+    private enum Tab: Hashable { case commune, map }
     private enum Topic: String, CaseIterable, Identifiable {
         case bodacc = "BODACC"
         case permits = "Urbanisme"
@@ -71,29 +71,6 @@ struct CommuneDashboard: View {
             }
             .tabItem { Label("Carte", systemImage: "map") }
             .tag(Tab.map)
-
-            NavigationStack {
-                List {
-                    if let commune {
-                        Section(commune.nom) {
-                            ForEach(Topic.allCases) { topic in
-                                NavigationLink {
-                                    destination(topic, commune: commune)
-                                        .id(commune.id)
-                                } label: {
-                                    Label(topic.rawValue, systemImage: topic.icon)
-                                }
-                            }
-                        }
-                    } else {
-                        ContentUnavailableView("Choisir une commune", systemImage: "chart.bar.xaxis")
-                    }
-                }
-                .navigationTitle("Données")
-                .toolbar { locationToolbar }
-            }
-            .tabItem { Label("Données", systemImage: "chart.bar.xaxis") }
-            .tag(Tab.data)
         }
         .tint(accent)
         .environment(\.locale, Locale(identifier: "fr_FR"))
