@@ -30,6 +30,8 @@ struct AddressResult: Decodable, Identifiable, Sendable {
         let id: String
         let label: String
         let citycode: String
+        let name: String?
+        let street: String?
         let city: String?
         let oldcity: String?
         let district: String?
@@ -49,40 +51,113 @@ private struct AddressResponse: Decodable {
 }
 
 struct PublishedAddress: Hashable, Sendable {
-    let number: String
+    let number: String?
     let street: String
-    let postcode: String
+    let postcode: String?
     let town: String
+    private let cityCodes: [String]
 
     init?(number: String?, street: String?, postcode: String?, town: String?) {
         guard let number = Self.cleaned(number), number.rangeOfCharacter(from: .decimalDigits) != nil,
-              let street = Self.cleaned(street),
-              let postcode = Self.cleaned(postcode),
-              postcode.range(of: #"^[0-9]{5}$"#, options: .regularExpression) != nil,
+              let street = Self.cleaned(street), let postcode = Self.validPostcode(postcode),
               let town = Self.cleaned(town) else { return nil }
+        self.init(number: number, street: street, postcode: postcode, town: town, cityCodes: [])
+    }
+
+    private init(number: String?, street: String, postcode: String?, town: String, cityCodes: [String]) {
         self.number = number
         self.street = street
         self.postcode = postcode
         self.town = town
+        self.cityCodes = cityCodes
     }
 
-    var label: String { "\(number) \(street), \(postcode) \(town)" }
-    var key: String { [number, street, postcode, townKey(town)].map(Self.normalize).joined(separator: "|") }
+    static func execution(_ raw: String, postcode: String?, town: String, cityCodes: [String]) -> PublishedAddress? {
+        guard let raw = cleaned(raw), !cityCodes.isEmpty else { return nil }
+        let rename = raw.range(of: #"(?i)devenu(?:e)?\s+|destinée?\s+à\s+devenir\s+"#, options: .regularExpression)
+        var street = rename.map { String(raw[$0.upperBound...]) } ?? raw
+        var number: String?
+        if let range = street.range(of: #"(?i)^[0-9]+(?:\s*[/–-]\s*[0-9]+|\s*(?:bis|ter|quater)\b|[a-z]\b)?\s+"#,
+                                    options: .regularExpression) {
+            let leading = street[range].trimmingCharacters(in: .whitespacesAndNewlines)
+            if leading.rangeOfCharacter(from: CharacterSet(charactersIn: "/–-")) == nil { number = leading }
+            street = String(street[range.upperBound...])
+        }
+
+        guard let street = cleaned(street) else { return nil }
+        let streetParts = streetWords(street)
+        guard streetParts.count >= 2, let kind = streetParts.first,
+              streetKinds.contains(kind) else { return nil }
+        return PublishedAddress(number: number, street: street, postcode: validPostcode(postcode),
+                                town: town, cityCodes: cityCodes)
+    }
+
+    var label: String {
+        [[number, street].compactMap { $0 }.joined(separator: " "),
+         [postcode, town].compactMap { $0 }.joined(separator: " ")].joined(separator: ", ")
+    }
+
+    var key: String { [number ?? "", street, postcode ?? "", townKey(town)].map(Self.normalize).joined(separator: "|") }
+    var geocoderType: String { number == nil ? "street" : "housenumber" }
+    var isStreetLevel: Bool { number == nil }
 
     func matches(_ candidate: AddressResult.Properties) -> Bool {
-        guard candidate.type == "housenumber", candidate.postcode == postcode, (candidate.score ?? 0) >= 0.72,
-              let houseNumber = candidate.housenumber, Self.normalize(houseNumber) == Self.normalize(number) else {
-            return false
+        guard candidate.type == geocoderType, (candidate.score ?? 0) >= 0.72,
+              postcode == nil || candidate.postcode == postcode else { return false }
+        if let number {
+            guard let houseNumber = candidate.housenumber, Self.normalize(houseNumber) == Self.normalize(number) else {
+                return false
+            }
+        }
+        if !cityCodes.isEmpty {
+            guard cityCodes.contains(candidate.citycode), let name = candidate.street ?? candidate.name else { return false }
+            return Self.sameStreet(street, name)
         }
         let expected = townKey(town)
         return [candidate.city, candidate.oldcity, candidate.district].compactMap { $0 }
             .contains { townKey($0) == expected }
     }
 
+    private static let streetKinds: Set<String> = [
+        "rue", "avenue", "boulevard", "place", "cours", "quai", "route", "chemin", "allee", "impasse",
+        "passage", "square", "rond", "ruelle", "sentier", "traverse", "promenade", "parvis", "voie"
+    ]
+
+    private static func streetWords(_ value: String) -> [String] {
+        let value = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR"))
+        var words = value.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let variants = ["r": "rue", "av": "avenue", "bd": "boulevard", "bld": "boulevard",
+                        "pl": "place", "rte": "route", "ch": "chemin", "all": "allee", "imp": "impasse"]
+        if let first = words.first, let expanded = variants[first] { words[0] = expanded }
+        return words
+    }
+
+    private static func sameStreet(_ published: String, _ indexed: String) -> Bool {
+        let provided = streetWords(published)
+        let official = streetWords(indexed)
+        if provided == official { return true }
+        // Accept an omitted given name, while keeping the street type and surname.
+        guard provided.first == official.first, provided.last == official.last,
+              official.count == provided.count + 1 else { return false }
+        for index in official.indices.dropFirst().dropLast() {
+            var shortened = official
+            shortened.remove(at: index)
+            if shortened == provided { return true }
+        }
+        return false
+    }
+
     private func townKey(_ value: String) -> String {
         Self.normalize(value.replacingOccurrences(of: #"(?i)\bcedex\b.*$"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"(?i)^(Paris|Lyon|Marseille)\s+\d{1,2}(?:e|ème|eme|er)?\b.*$"#,
                                   with: "$1", options: .regularExpression))
+    }
+
+    private static func validPostcode(_ value: String?) -> String? {
+        guard let value = cleaned(value), value.range(of: #"^[0-9]{5}$"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        return value
     }
 
     private static func cleaned(_ value: String?) -> String? {
@@ -208,9 +283,9 @@ struct BODACCClient: Sendable {
     }
 
     func coordinate(for address: PublishedAddress) async throws -> CommuneCentre? {
-        let matches = try await geocode([
-            "q": address.label, "limit": "3", "type": "housenumber", "postcode": address.postcode
-        ])
+        var parameters = ["q": address.label, "limit": "3", "type": address.geocoderType]
+        parameters["postcode"] = address.postcode
+        let matches = try await geocode(parameters)
         return matches.first(where: { address.matches($0.properties) })?.geometry
     }
 

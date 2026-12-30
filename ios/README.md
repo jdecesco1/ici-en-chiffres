@@ -1,6 +1,6 @@
 # GéoBODACC for iPhone
 
-Version 0.6.0 targets iOS 17 and later. Carte is the startup tab. Commune displays Insee figures and recent BODACC, Sitadel, BOAMP and DECP records in an inline list, with published details and source links. Full lists and filters remain available from the relevant section.
+Version 0.7.0 targets iOS 17 and later. Carte is the startup tab. Commune displays Insee figures and recent BODACC, Sitadel, BOAMP and DECP records in an inline list, with published details and source links. Full lists and filters remain available from the relevant section.
 
 On app launch, GéoBODACC uses foreground location permission to resolve the current commune via API Géo. The device keeps the last commune and its public centre for the dashboard. Search by commune, postcode or address is available even when location access is disabled.
 
@@ -9,6 +9,8 @@ Commune opens with Atmo France’s three-day pollen outlook, Hub’Eau’s lates
 Crimes et délits follows the three local indicators. It uses the project’s bundled SSMSI July 2026 edition for physical violence outside the family, with 2025 victim counts and annual rates per 1,000 residents from 2021 to 2025. Commune and department values are shown separately, and unpublished figures are marked as unavailable.
 
 The Carte tab shows the system location dot and a recenter control. Choose BODACC or Urbanisme to see recent published street addresses matched by IGN Géoplateforme. Each layer checks up to 30 distinct addresses, and pins use category icons and open the records and official source links. The BODACC layer checks the first two pages of commune notices.
+
+The Travaux publics layer maps recent BOAMP notices with a published execution address matched by IGN. Street-only locations are marked as approximate. The link to the public works list also opens tenders and awards that are published only at commune level.
 
 ## Run and export
 

@@ -450,7 +450,7 @@ struct Contract: Identifiable {
         let uniquePostcodes: [String]
     }
 
-    struct Fact {
+    struct Fact: Sendable {
         let label: String
         let value: String
     }
@@ -460,6 +460,7 @@ struct Contract: Identifiable {
     let date: String
     let facts: [Fact]
     let source: URL
+    var executionAddresses: [PublishedAddress] = []
 
     private struct Response<Row: Decodable>: Decodable {
         let total_count: Int
@@ -555,21 +556,78 @@ struct Contract: Identifiable {
         guard let title = row.objet, !title.isEmpty, let raw = row.donnees,
               let data = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) else { return nil }
         let places = executionPlaces(data, area: area)
-        guard !places.isEmpty else { return nil }
+        guard !places.labels.isEmpty else { return nil }
         let source = OpenData.url(URL(string: "https://www.boamp.fr/pages/avis/")!, with: ["q": "idweb:\(row.idweb)"])
         return Contract(id: row.idweb, title: title, date: row.dateparution,
-                        facts: facts([("Acheteur", row.nomacheteur), ("Lieu d’exécution", places.joined(separator: " · ")),
+                        facts: facts([("Acheteur", row.nomacheteur), ("Lieu d’exécution", places.labels.joined(separator: " · ")),
                                       ("Date limite de réponse", row.datelimitereponse.map(recordDate))]),
-                        source: source)
+                        source: source, executionAddresses: places.addresses)
     }
 
-    private static func executionPlaces(_ data: Any, area: Area) -> [String] {
+    private static func executionPlaces(_ data: Any, area: Area) -> (labels: [String], addresses: [PublishedAddress]) {
         let town = normalize(area.name)
         var matches: Set<String> = []
+        var addresses: Set<PublishedAddress> = []
         var cpvs: Set<String> = []
 
         func text(_ value: Any?) -> String {
             ((value as? [String: Any])?["#text"] as? String) ?? (value as? String) ?? ""
+        }
+
+        func addAddress(street: String, postcode: String, description: String = "") {
+            let description = normalize(description)
+            let scattered = ["ensemble du territoire", "lieux precis d intervention", "lieux seront precises",
+                             "lieux d intervention seront", "plusieurs sites"].contains { description.contains($0) }
+            guard !scattered else { return }
+            if let address = PublishedAddress.execution(street, postcode: postcode, town: area.name, cityCodes: area.codes) {
+                addresses.insert(address)
+            }
+        }
+
+        func isLocal(name: String, postcode: String) -> Bool {
+            let locality = normalize(name).replacingOccurrences(
+                of: #" (?:cedex(?: [0-9]+)?|[0-9]{1,2}(?:e|er|eme)?(?: arrondissement)?)$"#,
+                with: "", options: .regularExpression
+            )
+            return locality == town && (postcode.isEmpty || area.postcodes.isEmpty || area.postcodes.contains(postcode))
+        }
+
+        func parseLegacyAddress(_ value: Any) {
+            if let object = value as? [String: Any] {
+                let name = text(object["ville"])
+                let postcode = text(object["cp"])
+                let road = object["voie"] as? [String: Any] ?? [:]
+                guard isLocal(name: name, postcode: postcode) else { return }
+                let street = ["num", "typevoie", "nomvoie"].map { text(road[$0]) }
+                    .filter { !$0.isEmpty }.joined(separator: " ")
+                matches.insert([street, postcode, name].filter { !$0.isEmpty }.joined(separator: " "))
+                addAddress(street: street, postcode: postcode)
+                return
+            }
+
+            let label = text(value).trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalized = " \(normalize(label)) "
+            let postalTokens = normalized.components(separatedBy: " ").filter {
+                $0.count == 5 && $0.allSatisfy(\.isNumber)
+            }
+            let validPostalCode = postalTokens.isEmpty || area.postcodes.isEmpty ||
+                postalTokens.contains(where: area.postcodes.contains)
+            let isStreet = ["rue", "avenue", "route", "boulevard", "place", "chemin"].contains { road in
+                ["de", "du", "des", "d"].contains { normalized.contains(" \(road) \($0) \(town) ") }
+            }
+            guard normalized.contains(" \(town) "), !isStreet, validPostalCode else { return }
+            matches.insert(label)
+
+            let city = NSRegularExpression.escapedPattern(for: area.name)
+            let suffix = #"(?i)[\s,]+(?:à\s+)?\#(city)(?:\s*\([0-9]{2,3}\))?[.\s]*$"#
+            guard let cityRange = label.range(of: suffix, options: .regularExpression) else { return }
+            var street = String(label[..<cityRange.lowerBound])
+            var postcode = ""
+            if let suffix = street.range(of: #"[ ,]+[0-9]{5}$"#, options: .regularExpression) {
+                postcode = street[suffix].filter(\.isNumber)
+                street = String(street[..<suffix.lowerBound])
+            }
+            addAddress(street: street, postcode: postcode)
         }
 
         func walk(_ node: Any) {
@@ -588,26 +646,15 @@ struct Contract: Identifiable {
                             guard let address = item["cac:Address"] as? [String: Any] else { continue }
                             let name = text(address["cbc:CityName"])
                             let postcode = text(address["cbc:PostalZone"])
-                            let locality = normalize(name).replacingOccurrences(
-                                of: #" (?:cedex(?: [0-9]+)?|[0-9]{1,2}(?:e|er|eme)?(?: arrondissement)?)$"#,
-                                with: "", options: .regularExpression
-                            )
-                            if locality == town && (postcode.isEmpty || area.postcodes.isEmpty || area.postcodes.contains(postcode)) {
-                                matches.insert([text(address["cbc:StreetName"]), postcode, name]
-                                    .filter { !$0.isEmpty }.joined(separator: " "))
-                            }
+                            guard isLocal(name: name, postcode: postcode) else { continue }
+                            let street = text(address["cbc:StreetName"])
+                            let number = text(address["cbc:BuildingNumber"])
+                            let fullStreet = [number, street].filter { !$0.isEmpty }.joined(separator: " ")
+                            matches.insert([fullStreet, postcode, name].filter { !$0.isEmpty }.joined(separator: " "))
+                            addAddress(street: fullStreet, postcode: postcode, description: text(address["cbc:Description"]))
                         }
                     } else if ["lieuexecution", "lieuexecutionprincipal", "lieuprestation"].contains(field) {
-                        let normalized = " \(normalize(label)) "
-                        let postalTokens = normalized.components(separatedBy: " ").filter {
-                            $0.count == 5 && $0.allSatisfy(\.isNumber)
-                        }
-                        let validPostalCode = postalTokens.isEmpty || area.postcodes.isEmpty ||
-                            postalTokens.contains(where: area.postcodes.contains)
-                        let isStreet = ["rue", "avenue", "route", "boulevard", "place", "chemin"].contains { road in
-                            ["de", "du", "des", "d"].contains { normalized.contains(" \(road) \($0) \(town) ") }
-                        }
-                        if normalized.contains(" \(town) ") && !isStreet && validPostalCode { matches.insert(label) }
+                        parseLegacyAddress(value)
                     }
                     walk(value)
                 }
@@ -615,7 +662,8 @@ struct Contract: Identifiable {
         }
 
         walk(data)
-        return cpvs.isEmpty || cpvs.contains(where: { $0.hasPrefix("45") }) ? matches.sorted() : []
+        guard cpvs.isEmpty || cpvs.contains(where: { $0.hasPrefix("45") }) else { return ([], []) }
+        return (matches.sorted(), addresses.sorted { $0.key < $1.key })
     }
 
     private static func award(_ row: AwardRow, area: Area) -> Contract? {

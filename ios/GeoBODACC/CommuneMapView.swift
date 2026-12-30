@@ -5,6 +5,7 @@ struct CommuneMapView: View {
     private enum Layer: String, CaseIterable {
         case bodacc = "BODACC"
         case urbanisme = "Urbanisme"
+        case works = "Travaux publics"
     }
 
     private enum LoadState {
@@ -99,6 +100,12 @@ struct CommuneMapView: View {
                             .font(.footnote)
                     }
                 }
+                if layer == .works {
+                    NavigationLink("Voir les avis et les marchés attribués") {
+                        ContractListView(commune: commune)
+                    }
+                    .font(.footnote)
+                }
             } else {
                 Text(locationMessage ?? "Choisissez une commune pour afficher ses données.")
                     .font(.footnote)
@@ -112,8 +119,13 @@ struct CommuneMapView: View {
     }
 
     private func summary(_ data: MapDataset.Result) -> String {
-        if data.pins.isEmpty { return "Aucune adresse récente localisée." }
         let count = data.pins.count
+        if let notices = data.workNotices {
+            let places = count == 1 ? "1 lieu cartographié" : "\(count) lieux cartographiés"
+            let publications = notices == 1 ? "1 avis local trouvé" : "\(notices) avis locaux trouvés"
+            return "\(places) · \(publications)"
+        }
+        if count == 0 { return "Aucune adresse récente localisée." }
         return count == 1 ? "1 adresse récente localisée" : "\(count) adresses récentes localisées"
     }
 
@@ -127,7 +139,12 @@ struct CommuneMapView: View {
         if case .loaded = loads[layer] { return }
         loads[layer] = .loading
         do {
-            let result = try await (layer == .bodacc ? MapDataset.bodacc(in: commune) : MapDataset.permits(in: commune))
+            let result: MapDataset.Result
+            switch layer {
+            case .bodacc: result = try await MapDataset.bodacc(in: commune)
+            case .urbanisme: result = try await MapDataset.permits(in: commune)
+            case .works: result = try await MapDataset.publicWorks(in: commune)
+            }
             try Task.checkCancellation()
             loads[layer] = .loaded(result)
         } catch {
@@ -149,6 +166,11 @@ private struct MapPinDetails: View {
         NavigationStack {
             List {
                 Section(pin.address.label) {
+                    if pin.address.isStreetLevel {
+                        Label("Repère indicatif sur la voie publiée", systemImage: "location")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(pin.entries) { entry in
                         Link(destination: entry.source) {
                             VStack(alignment: .leading, spacing: 5) {
@@ -156,6 +178,10 @@ private struct MapPinDetails: View {
                                     .font(.headline).foregroundStyle(.primary)
                                 Text(entry.subtitle).font(.subheadline).foregroundStyle(.secondary)
                                 Text(recordDate(entry.date)).font(.caption).foregroundStyle(.secondary)
+                                ForEach(entry.details, id: \.label) { fact in
+                                    Text("\(fact.label) · \(fact.value)").font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
                                 Label(entry.linkLabel, systemImage: "arrow.up.right").font(.subheadline)
                             }
                             .padding(.vertical, 3)
@@ -178,12 +204,14 @@ private enum MapDataset {
     enum PinStyle: Equatable, Sendable {
         case bodacc(Notice.Category)
         case permit(Permit.Kind)
+        case publicWorks
         case mixed
 
         var symbol: String {
             switch self {
             case .bodacc(let category): category.symbol
             case .permit(let kind): kind.symbol
+            case .publicWorks: "wrench.and.screwdriver"
             case .mixed: "square.stack"
             }
         }
@@ -192,7 +220,7 @@ private enum MapDataset {
             switch self {
             case .bodacc(.creation), .bodacc(.immatriculation): .teal
             case .bodacc(.modification), .permit(.DP): .indigo
-            case .bodacc(.vente): .orange
+            case .bodacc(.vente), .publicWorks: .orange
             case .bodacc(.collective), .permit(.PD): .red
             case .bodacc(.conciliation): .purple
             case .bodacc(.radiation), .bodacc(.dpc), .bodacc(.other), .mixed: .gray
@@ -210,6 +238,7 @@ private enum MapDataset {
         let date: String
         let linkLabel: String
         let source: URL
+        var details: [Contract.Fact] = []
     }
 
     struct Pin: Identifiable, Sendable {
@@ -229,6 +258,7 @@ private enum MapDataset {
     struct Result: Sendable {
         let pins: [Pin]
         let partial: Bool
+        var workNotices: Int? = nil
     }
 
     private struct AddressGroup: Sendable {
@@ -271,6 +301,39 @@ private enum MapDataset {
                                    style: .permit(permit.kind), date: permit.authorized, linkLabel: "Dossier officiel Sitadel", source: source.url))
         }
         return try await locate(entries, partial: report.partial)
+    }
+
+    static func publicWorks(in commune: Commune) async throws -> Result {
+        let area = try await Contract.area(for: commune, kind: .tender)
+        let since = OpenData.since(years: 1)
+        var records: [Contract] = []
+        var seen: Set<String> = []
+        var offset = 0
+        var partial = false
+        for _ in 0..<4 {
+            do {
+                let page = try await Contract.load(kind: .tender, area: area, since: since, offset: offset)
+                records.append(contentsOf: page.records.filter { seen.insert($0.id).inserted })
+                guard let next = page.next else { break }
+                offset = next
+            } catch {
+                try Task.checkCancellation()
+                guard offset > 0 else { throw error }
+                partial = true
+                break
+            }
+        }
+
+        let entries = records.flatMap { record in
+            record.executionAddresses.map { address in
+                (address, Entry(id: record.id, title: record.title, subtitle: "Avis de travaux publics",
+                                style: .publicWorks, date: record.date, linkLabel: "Avis officiel BOAMP",
+                                source: record.source, details: record.facts.filter { $0.label != "Lieu d’exécution" }))
+            }
+        }
+        var result = try await locate(entries, partial: partial)
+        result.workNotices = records.count
+        return result
     }
 
     private static func locate(_ entries: [(PublishedAddress, Entry)], partial: Bool) async throws -> Result {
