@@ -13,6 +13,7 @@ struct CommuneDashboard: View {
     @State private var didStart = false
     @State private var showSearch = false
     @State private var tab = Tab.map
+    @State private var locationRefresh = 0
 
     private var accent: Color {
         colorScheme == .dark
@@ -26,9 +27,14 @@ struct CommuneDashboard: View {
                 CommuneMapView(commune: commune, region: commune.flatMap(mapRegion),
                                locationMessage: location.state.message)
                     .id(commune?.id)
+                    .id(locationRefresh)
                     .navigationTitle("Carte")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Ma position", systemImage: "location") { location.request() }
+                                .disabled(location.state.isBusy)
+                        }
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
                         }
@@ -42,6 +48,7 @@ struct CommuneDashboard: View {
                     if let commune {
                         CommuneOverview(commune: commune, locationMessage: location.state.message)
                             .id(commune.id)
+                            .id(locationRefresh)
                     } else {
                         ContentUnavailableView {
                             Label("Choisir une commune", systemImage: "mappin.and.ellipse")
@@ -79,6 +86,7 @@ struct CommuneDashboard: View {
         .onChange(of: location.state) { _, state in
             if case let .located(selection) = state {
                 select(selection)
+                locationRefresh += 1
             }
         }
     }
