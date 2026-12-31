@@ -14,6 +14,7 @@ struct CommuneDashboard: View {
     @State private var showSearch = false
     @State private var tab = Tab.map
     @State private var locationRefresh = 0
+    @State private var mapHighlight: MapHighlight?
 
     private var accent: Color {
         colorScheme == .dark
@@ -25,7 +26,7 @@ struct CommuneDashboard: View {
         TabView(selection: $tab) {
             NavigationStack {
                 CommuneMapView(commune: commune, region: commune.flatMap(mapRegion),
-                               locationMessage: location.state.message)
+                               locationMessage: location.state.message, highlight: $mapHighlight)
                     .id(commune?.id)
                     .id(locationRefresh)
                     .navigationTitle("Carte")
@@ -46,7 +47,10 @@ struct CommuneDashboard: View {
             NavigationStack {
                 Group {
                     if let commune {
-                        CommuneOverview(commune: commune, locationMessage: location.state.message)
+                        CommuneOverview(commune: commune, locationMessage: location.state.message) { highlight in
+                            mapHighlight = highlight
+                            tab = .map
+                        }
                             .id(commune.id)
                             .id(locationRefresh)
                     } else {
@@ -64,6 +68,10 @@ struct CommuneDashboard: View {
                 }
                 .navigationTitle(commune?.nom ?? "GéoBODACC")
                 .toolbar { locationToolbar }
+            }
+            .environment(\.showMapHighlight) { highlight in
+                mapHighlight = highlight
+                tab = .map
             }
             .tabItem { Label("Données", systemImage: "house") }
             .tag(Tab.commune)
@@ -110,6 +118,7 @@ struct CommuneDashboard: View {
     }
 
     private func select(_ selection: Commune) {
+        mapHighlight = nil
         commune = selection
         if let data = try? JSONEncoder().encode(selection) {
             savedCommune = data

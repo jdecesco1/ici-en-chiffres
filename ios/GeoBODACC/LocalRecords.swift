@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PermitListView: View {
     let commune: Commune
+    @Environment(\.showMapHighlight) private var showMapHighlight
     @State private var records: [Permit] = []
     @State private var kind: Permit.Kind?
     @State private var status: Permit.Status?
@@ -91,6 +92,10 @@ struct PermitListView: View {
         Form {
             Section(permit.kind.label) {
                 PermitFacts(permit: permit)
+                if let showMapHighlight {
+                    MapHighlightButton(addresses: permit.mapAddress.map { [$0] } ?? [],
+                                       title: permit.kind.label, layer: .urbanisme, onShow: showMapHighlight)
+                }
             }
             Section("Source") {
                 ForEach(permit.sources, id: \.self) { source in
@@ -347,6 +352,7 @@ struct ContractListView: View {
 private struct ContractRows: View {
     let commune: Commune
     let kind: Contract.Kind
+    @Environment(\.showMapHighlight) private var showMapHighlight
     @State private var area: Contract.Area?
     @State private var records: [Contract] = []
     @State private var offset: Int? = 0
@@ -363,6 +369,10 @@ private struct ContractRows: View {
                         Section {
                             Text(record.title).font(.headline)
                             ContractFacts(record: record, kind: kind)
+                            if kind == .tender, let showMapHighlight {
+                                MapHighlightButton(addresses: record.executionAddresses, title: record.title,
+                                                   layer: .works, onShow: showMapHighlight)
+                            }
                         }
                         Section("Source") {
                             Link(kind == .tender ? "Avis officiel BOAMP" : "Données officielles DECP", destination: record.source)

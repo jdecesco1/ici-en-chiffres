@@ -3,6 +3,7 @@ import SwiftUI
 struct CommuneOverview: View {
     let commune: Commune
     let locationMessage: String?
+    let onShowOnMap: (MapHighlight) -> Void
 
     var body: some View {
         List {
@@ -34,7 +35,10 @@ struct CommuneOverview: View {
             let page = try await BODACCClient().notices(in: commune, asOf: Date(), includeDetails: true)
             return RecentResults(records: Array(page.notices.prefix(5)))
         } row: { notice in
-            NoticeSummary(notice: notice)
+            VStack(alignment: .leading, spacing: 8) {
+                NoticeSummary(notice: notice)
+                mapButton(notice.mapAddresses, title: notice.title, layer: .bodacc)
+            }
         } more: {
             NavigationLink("Tous les avis et recherche d’entreprise") {
                 BodaccView(commune: commune)
@@ -51,6 +55,7 @@ struct CommuneOverview: View {
                 Label(permit.kind.label, systemImage: permit.kind.symbol).font(.headline)
                 PermitFacts(permit: permit)
                     .font(.subheadline)
+                mapButton(permit.mapAddress.map { [$0] } ?? [], title: permit.kind.label, layer: .urbanisme)
                 ForEach(permit.sources, id: \.self) { source in
                     Link("Dossier Sitadel · \(source.label)", destination: source.url)
                         .buttonStyle(.borderless)
@@ -94,6 +99,9 @@ struct CommuneOverview: View {
                 Text(record.title).font(.headline)
                 ContractFacts(record: record, kind: kind)
                     .font(.subheadline)
+                if tenders {
+                    mapButton(record.executionAddresses, title: record.title, layer: .works)
+                }
                 Link(tenders ? "Avis officiel BOAMP" : "Données officielles DECP", destination: record.source)
                     .buttonStyle(.borderless)
                     .font(.subheadline)
@@ -103,6 +111,47 @@ struct CommuneOverview: View {
             NavigationLink(tenders ? "Tous les avis de marché" : "Tous les marchés attribués") {
                 ContractListView(commune: commune, kind: kind)
             }
+        }
+    }
+
+    private func mapButton(_ addresses: [PublishedAddress], title: String, layer: MapHighlight.Layer) -> some View {
+        MapHighlightButton(addresses: addresses, title: title, layer: layer, onShow: onShowOnMap)
+    }
+}
+
+struct MapHighlightButton: View {
+    let addresses: [PublishedAddress]
+    let title: String
+    let layer: MapHighlight.Layer
+    let onShow: (MapHighlight) -> Void
+
+    private var uniqueAddresses: [PublishedAddress] {
+        var seen = Set<String>()
+        return addresses.filter { seen.insert($0.key).inserted }
+    }
+
+    var body: some View {
+        if uniqueAddresses.count == 1, let address = uniqueAddresses.first {
+            Button {
+                onShow(MapHighlight(layer: layer, title: title, address: address))
+            } label: {
+                Label("Voir sur la carte", systemImage: "map")
+            }
+            .buttonStyle(.borderless)
+        } else if !uniqueAddresses.isEmpty {
+            Menu {
+                ForEach(uniqueAddresses, id: \.key) { address in
+                    Button(address.label) {
+                        onShow(MapHighlight(layer: layer, title: title, address: address))
+                    }
+                }
+            } label: {
+                Label("Voir sur la carte", systemImage: "map")
+            }
+            .buttonStyle(.borderless)
+        } else {
+            Text("Adresse non disponible sur la carte")
+                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 }
