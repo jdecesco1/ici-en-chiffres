@@ -6,6 +6,7 @@ import SwiftUI
 struct CommuneDashboard: View {
     private enum Tab: Hashable { case commune, map }
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("lastCommune") private var savedCommune = Data()
     @StateObject private var location = StartupLocation()
     @State private var commune: Commune?
@@ -13,7 +14,11 @@ struct CommuneDashboard: View {
     @State private var showSearch = false
     @State private var tab = Tab.map
 
-    private let accent = Color(red: 0.08, green: 0.34, blue: 0.24)
+    private var accent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.50, green: 0.84, blue: 0.65)
+            : Color(red: 0.08, green: 0.34, blue: 0.24)
+    }
 
     var body: some View {
         TabView(selection: $tab) {
