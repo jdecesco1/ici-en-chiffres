@@ -6,8 +6,13 @@ struct CommuneOverview: View {
 
     var body: some View {
         List {
+            notices
+            permits
+            contracts(.tender)
+            contracts(.award)
             CommuneIndicators(commune: commune)
-            Section {
+            InseeSection(commune: commune)
+            CollapsibleCategory("Informations sur la commune") {
                 if let department = commune.codeDepartement {
                     LabeledContent("Département", value: department)
                 }
@@ -21,11 +26,6 @@ struct CommuneOverview: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            InseeSection(commune: commune)
-            notices
-            permits
-            contracts(.tender)
-            contracts(.award)
         }
     }
 
@@ -148,6 +148,31 @@ private struct NoticeSummary: View {
     }
 }
 
+struct CollapsibleCategory<Content: View>: View {
+    let title: String
+    let icon: String?
+    @ViewBuilder let content: () -> Content
+    @State private var expanded = false
+
+    init(_ title: String, icon: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.icon = icon
+        self.content = content
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            if expanded { content() }
+        } label: {
+            if let icon {
+                Label(title, systemImage: icon)
+            } else {
+                Text(title)
+            }
+        }
+    }
+}
+
 private struct RecentResults<Record> {
     let records: [Record]
     var partial = false
@@ -176,10 +201,11 @@ private struct RecentSection<Record: Identifiable, Row: View, More: View>: View 
     }
 
     var body: some View {
-        Section(title) {
+        CollapsibleCategory(title) {
             switch state {
             case .loading:
                 ProgressView("Chargement…")
+                    .task(id: retry) { await fetch() }
             case .failed:
                 Text("La source est momentanément indisponible.").foregroundStyle(.secondary)
                 Button("Réessayer", action: requestRetry)
@@ -195,15 +221,16 @@ private struct RecentSection<Record: Identifiable, Row: View, More: View>: View 
             }
             more()
         }
-        .task(id: retry) {
-            guard case .loading = state else { return }
-            do {
-                let result = try await load()
-                try Task.checkCancellation()
-                state = .loaded(result)
-            } catch {
-                if !Task.isCancelled { state = .failed }
-            }
+    }
+
+    private func fetch() async {
+        guard case .loading = state else { return }
+        do {
+            let result = try await load()
+            try Task.checkCancellation()
+            state = .loaded(result)
+        } catch {
+            if !Task.isCancelled { state = .failed }
         }
     }
     private func requestRetry() {

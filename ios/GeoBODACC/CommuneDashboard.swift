@@ -65,7 +65,7 @@ struct CommuneDashboard: View {
                 .navigationTitle(commune?.nom ?? "GéoBODACC")
                 .toolbar { locationToolbar }
             }
-            .tabItem { Label("Commune", systemImage: "house") }
+            .tabItem { Label("Données", systemImage: "house") }
             .tag(Tab.commune)
         }
         .tint(accent)
