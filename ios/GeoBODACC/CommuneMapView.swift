@@ -46,7 +46,6 @@ struct CommuneMapView: View {
             }
         }
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
         }
