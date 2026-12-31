@@ -322,3 +322,13 @@ footer ul{padding-left:1.2rem}
 #marches-list dl{grid-template-columns:fit-content(45%) minmax(0,1fr);gap:.15rem .65rem;margin-bottom:.45rem}
 #marches-list li a{white-space:normal}
 @media(max-width:37rem){#marches-list li{grid-template-columns:minmax(0,1fr)}}
+
+.support-page{max-width:48rem;padding-block:clamp(1.5rem,5vw,3rem);display:grid;gap:1.25rem}
+.support-page h1{max-width:none}
+.support-page section{display:grid;gap:.8rem;padding:clamp(1rem,3vw,1.5rem);border:1px solid var(--line);border-radius:1rem;background:var(--card)}
+.support-page h2{color:var(--dark);font-size:1.4rem}
+.support-page a{color:var(--accent)}
+.support-page details{border-top:1px solid var(--line);padding-top:.7rem}
+.support-page summary{cursor:pointer;font-weight:650}
+.support-page details p{margin-top:.5rem;color:var(--muted)}
+.support-action{display:inline-block;padding:.55rem .9rem;border-radius:.55rem;background:var(--accent);color:white!important;font-weight:650}
