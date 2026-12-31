@@ -4,3 +4,5 @@
 /.cloudflare-data/
 /.cloudflare-public/
 /.wrangler/
+/CF_TOKEN
+/pass

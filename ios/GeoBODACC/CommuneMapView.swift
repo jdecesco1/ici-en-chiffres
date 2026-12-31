@@ -1,6 +1,28 @@
 import MapKit
 import SwiftUI
 
+struct MapHighlight: Identifiable {
+    enum Layer {
+        case bodacc, urbanisme, works
+    }
+
+    let id = UUID()
+    let layer: Layer
+    let title: String
+    let address: PublishedAddress
+}
+
+private struct ShowMapHighlightKey: EnvironmentKey {
+    static let defaultValue: ((MapHighlight) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var showMapHighlight: ((MapHighlight) -> Void)? {
+        get { self[ShowMapHighlightKey.self] }
+        set { self[ShowMapHighlightKey.self] = newValue }
+    }
+}
+
 struct CommuneMapView: View {
     private enum Layer: String, CaseIterable {
         case bodacc = "BODACC"
@@ -15,16 +37,21 @@ struct CommuneMapView: View {
     let commune: Commune?
     let region: MKCoordinateRegion?
     let locationMessage: String?
+    @Binding var highlight: MapHighlight?
     @State private var camera: MapCameraPosition
     @State private var layer = Layer.bodacc
     @State private var selected: String?
     @State private var loads: [Layer: LoadState] = [:]
     @State private var reload = 0
+    @State private var highlightCoordinate: CLLocationCoordinate2D?
+    @State private var highlightFailed = false
+    @State private var highlightRetry = 0
 
-    init(commune: Commune?, region: MKCoordinateRegion?, locationMessage: String?) {
+    init(commune: Commune?, region: MKCoordinateRegion?, locationMessage: String?, highlight: Binding<MapHighlight?>) {
         self.commune = commune
         self.region = region
         self.locationMessage = locationMessage
+        _highlight = highlight
         let france = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 46.5, longitude: 2.5),
                                         latitudinalMeters: 1_100_000, longitudinalMeters: 1_100_000)
         _camera = State(initialValue: .region(region ?? france))
@@ -38,15 +65,25 @@ struct CommuneMapView: View {
     var body: some View {
         Map(position: $camera, selection: $selected) {
             UserAnnotation()
-            ForEach(pins) { pin in
+            ForEach(pins.filter { highlightCoordinate == nil || $0.id != highlight?.address.key }) { pin in
                 Marker(pin.address.label, systemImage: pin.style.symbol, coordinate: pin.coordinate)
                     .tint(pin.style.tint)
                     .annotationTitles(.hidden)
                     .tag(pin.id)
             }
+            if let highlight, let coordinate = highlightCoordinate {
+                Annotation(highlight.title, coordinate: coordinate, anchor: .bottom) {
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.system(size: 38))
+                        .foregroundStyle(.white, .orange)
+                        .background(.white, in: Circle())
+                        .shadow(radius: 3)
+                        .accessibilityLabel(highlight.title)
+                }
+                .annotationTitles(.hidden)
+            }
         }
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
         }
@@ -65,7 +102,15 @@ struct CommuneMapView: View {
             MapPinDetails(pin: pin)
                 .presentationDetents([.medium, .large])
         }
-        .onChange(of: layer) { _, _ in selected = nil }
+        .onChange(of: layer) { _, newLayer in
+            selected = nil
+            if let highlight, newLayer != layerForHighlight(highlight.layer) {
+                self.highlight = nil
+            }
+        }
+        .task(id: "\(highlight?.id.uuidString ?? "")-\(highlightRetry)") {
+            await focusHighlight()
+        }
         .task(id: Request(layer: layer, reload: reload)) {
             await load(layer)
         }
@@ -75,6 +120,29 @@ struct CommuneMapView: View {
         VStack(alignment: .leading, spacing: 8) {
             if let commune {
                 Text(commune.nom).font(.headline)
+                if let highlight {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Label(highlight.title, systemImage: "mappin.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                            Text(highlight.address.label)
+                                .font(.caption).foregroundStyle(.secondary)
+                            if highlight.address.isStreetLevel {
+                                Text("Repère indicatif sur la voie publiée")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            if highlightFailed {
+                                Button("Adresse introuvable · Réessayer") { highlightRetry += 1 }
+                                    .font(.footnote)
+                            } else if highlightCoordinate == nil {
+                                ProgressView("Localisation de l’adresse…").font(.footnote)
+                            }
+                        }
+                        Spacer()
+                        Button("Retirer le repère", systemImage: "xmark.circle") { self.highlight = nil }
+                            .labelStyle(.iconOnly)
+                    }
+                }
                 Picker("Données cartographiées", selection: $layer) {
                     ForEach(Layer.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
@@ -132,6 +200,42 @@ struct CommuneMapView: View {
     private func retry() {
         loads[layer] = nil
         reload += 1
+    }
+
+    private func layerForHighlight(_ kind: MapHighlight.Layer) -> Layer {
+        switch kind {
+        case .bodacc: .bodacc
+        case .urbanisme: .urbanisme
+        case .works: .works
+        }
+    }
+
+    private func focusHighlight() async {
+        highlightCoordinate = nil
+        highlightFailed = false
+        guard let highlight else { return }
+        selected = nil
+        layer = layerForHighlight(highlight.layer)
+        do {
+            guard let point = try await BODACCClient().coordinate(for: highlight.address),
+                  point.coordinates.count >= 2 else {
+                try Task.checkCancellation()
+                highlightFailed = true
+                return
+            }
+            let coordinate = CLLocationCoordinate2D(latitude: point.coordinates[1], longitude: point.coordinates[0])
+            try Task.checkCancellation()
+            guard CLLocationCoordinate2DIsValid(coordinate) else {
+                highlightFailed = true
+                return
+            }
+            highlightCoordinate = coordinate
+            let distance: CLLocationDistance = highlight.address.isStreetLevel ? 2500 : 1200
+            camera = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: distance,
+                                                longitudinalMeters: distance))
+        } catch {
+            if !Task.isCancelled { highlightFailed = true }
+        }
     }
 
     private func load(_ layer: Layer) async {

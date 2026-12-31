@@ -210,7 +210,7 @@ struct IndicatorSection<Value, Content: View, Source: View>: View {
     }
 
     var body: some View {
-        Section {
+        CollapsibleCategory(title, icon: icon) {
             switch state {
             case .loading:
                 ProgressView("Chargement…")
@@ -225,8 +225,6 @@ struct IndicatorSection<Value, Content: View, Source: View>: View {
                 content(value)
             }
             source().font(.footnote)
-        } header: {
-            Label(title, systemImage: icon)
         }
     }
 

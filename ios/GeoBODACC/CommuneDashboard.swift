@@ -6,24 +6,36 @@ import SwiftUI
 struct CommuneDashboard: View {
     private enum Tab: Hashable { case commune, map }
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("lastCommune") private var savedCommune = Data()
     @StateObject private var location = StartupLocation()
     @State private var commune: Commune?
     @State private var didStart = false
     @State private var showSearch = false
     @State private var tab = Tab.map
+    @State private var locationRefresh = 0
+    @State private var mapHighlight: MapHighlight?
 
-    private let accent = Color(red: 0.08, green: 0.34, blue: 0.24)
+    private var accent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.50, green: 0.84, blue: 0.65)
+            : Color(red: 0.08, green: 0.34, blue: 0.24)
+    }
 
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
                 CommuneMapView(commune: commune, region: commune.flatMap(mapRegion),
-                               locationMessage: location.state.message)
+                               locationMessage: location.state.message, highlight: $mapHighlight)
                     .id(commune?.id)
+                    .id(locationRefresh)
                     .navigationTitle("Carte")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Ma position", systemImage: "location") { location.request() }
+                                .disabled(location.state.isBusy)
+                        }
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
                         }
@@ -35,8 +47,12 @@ struct CommuneDashboard: View {
             NavigationStack {
                 Group {
                     if let commune {
-                        CommuneOverview(commune: commune, locationMessage: location.state.message)
+                        CommuneOverview(commune: commune, locationMessage: location.state.message) { highlight in
+                            mapHighlight = highlight
+                            tab = .map
+                        }
                             .id(commune.id)
+                            .id(locationRefresh)
                     } else {
                         ContentUnavailableView {
                             Label("Choisir une commune", systemImage: "mappin.and.ellipse")
@@ -53,7 +69,11 @@ struct CommuneDashboard: View {
                 .navigationTitle(commune?.nom ?? "GéoBODACC")
                 .toolbar { locationToolbar }
             }
-            .tabItem { Label("Commune", systemImage: "house") }
+            .environment(\.showMapHighlight) { highlight in
+                mapHighlight = highlight
+                tab = .map
+            }
+            .tabItem { Label("Données", systemImage: "house") }
             .tag(Tab.commune)
         }
         .tint(accent)
@@ -74,6 +94,7 @@ struct CommuneDashboard: View {
         .onChange(of: location.state) { _, state in
             if case let .located(selection) = state {
                 select(selection)
+                locationRefresh += 1
             }
         }
     }
@@ -97,6 +118,7 @@ struct CommuneDashboard: View {
     }
 
     private func select(_ selection: Commune) {
+        mapHighlight = nil
         commune = selection
         if let data = try? JSONEncoder().encode(selection) {
             savedCommune = data

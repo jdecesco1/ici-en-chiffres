@@ -207,6 +207,7 @@ private struct CompanySearchView: View {
 private struct NoticeListView: View {
     let commune: Commune?
     var search: CompanySearch? = nil
+    @Environment(\.showMapHighlight) private var showMapHighlight
     private let client = BODACCClient()
 
     @State private var notices: [Notice] = []
@@ -220,24 +221,30 @@ private struct NoticeListView: View {
         List {
             Section(search == nil ? "Avis BODACC · 12 derniers mois" : "Avis BODACC · 2 dernières années") {
                 ForEach(notices) { notice in
-                    Link(destination: notice.url) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(notice.publicationDate, format: .dateTime.day().month().year())
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(notice.title)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                            if let label = notice.family ?? notice.kind {
-                                Text(label)
-                                    .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Link(destination: notice.url) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(notice.publicationDate, format: .dateTime.day().month().year())
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
+                                Text(notice.title)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                if let label = notice.family ?? notice.kind {
+                                    Text(label)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Label("Lire l’avis officiel", systemImage: "arrow.up.right")
+                                    .font(.subheadline)
                             }
-                            Label("Lire l’avis officiel", systemImage: "arrow.up.right")
-                                .font(.subheadline)
+                            .padding(.vertical, 4)
+                            .accessibilityElement(children: .combine)
                         }
-                        .padding(.vertical, 4)
-                        .accessibilityElement(children: .combine)
+                        if commune != nil, let showMapHighlight {
+                            MapHighlightButton(addresses: notice.mapAddresses, title: notice.title,
+                                               layer: .bodacc, onShow: showMapHighlight)
+                        }
                     }
                 }
                 if isLoading {

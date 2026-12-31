@@ -41,8 +41,15 @@ struct InseeSection: View {
         Metric(key: "poverty", name: "Taux de pauvreté", unit: "%", referenceLabel: "France métropolitaine")
     ]
 
+    private var title: String {
+        if case let .loaded(edition) = state {
+            return "Chiffres Insee · \(edition.index.year.formatted(.number.grouping(.never)))"
+        }
+        return "Chiffres Insee"
+    }
+
     var body: some View {
-        Section {
+        CollapsibleCategory(title) {
             switch state {
             case .loading:
                 ProgressView("Chargement des chiffres Insee…")
@@ -73,12 +80,6 @@ struct InseeSection: View {
                 Text("Les chiffres Insee sont indisponibles.").foregroundStyle(.secondary)
             }
             Link("Comparateur de territoires de l’Insee", destination: source)
-        } header: {
-            if case let .loaded(edition) = state {
-                Text("Chiffres Insee · \(edition.index.year.formatted(.number.grouping(.never)))")
-            } else {
-                Text("Chiffres Insee")
-            }
         }
         .task(id: commune.code) { state = load() }
     }
