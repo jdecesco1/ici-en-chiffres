@@ -32,6 +32,7 @@ struct CommuneDashboard: View {
                     .navigationTitle("Carte")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        informationToolbar
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("Ma position", systemImage: "location") { location.request() }
                                 .disabled(location.state.isBusy)
@@ -101,12 +102,23 @@ struct CommuneDashboard: View {
 
     @ToolbarContentBuilder
     private var locationToolbar: some ToolbarContent {
+        informationToolbar
         ToolbarItem(placement: .topBarTrailing) {
             Button("Ma position", systemImage: "location") { location.request() }
                 .disabled(location.state.isBusy)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button("Changer de commune", systemImage: "magnifyingglass") { showSearch = true }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var informationToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Menu("Informations", systemImage: "info.circle") {
+                Link("Confidentialité", destination: URL(string: "https://ici-en-chiffres.a-deux-pas.workers.dev/privacy")!)
+                Link("Assistance", destination: URL(string: "https://ici-en-chiffres.a-deux-pas.workers.dev/support")!)
+            }
         }
     }
 
